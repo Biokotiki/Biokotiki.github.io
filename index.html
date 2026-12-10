@@ -185,6 +185,18 @@ body.readonly .roNote{display:block}
 .protTable{font-size:11.5px}
 .protTable th,.protTable td{padding:5px 5px}
 .protTable th{font-size:10.5px}
+
+/* ===== Админ ===== */
+.admform{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:12px 0}
+.admform label{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.05em}
+.admform input,.admform select{padding:7px 10px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:8px;color:var(--ink);font:inherit;font-size:13px;min-width:150px}
+.admform input:focus,.admform select:focus{outline:none;border-color:var(--a)}
+.usercode{margin-top:10px;font-family:Consolas,monospace;font-size:11.5px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--muted);
+  white-space:pre-wrap;word-break:break-all}
+.online{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
 </style>
 </head>
 <body class="locked">
@@ -239,6 +251,7 @@ body.readonly .roNote{display:block}
   <div class="tab" data-v="live">Рост культуры</div>
   <div class="tab" data-v="protein">Белки</div>
   <div class="tab" data-v="sim">Симулятор</div>
+  <div class="tab" data-v="admin">Админ</div>
 </div>
 
 <!-- KPI -->
@@ -488,6 +501,66 @@ body.readonly .roNote{display:block}
   </div>
 </div>
 
+<!-- Admin -->
+<div class="view" id="v-admin">
+  <div class="card">
+    <h2>Администрирование <span class="tag">только администратор</span></h2>
+    <div class="hint">
+      <b>Что видно:</b> открытые вкладки этого сайта в текущем браузере (статус обновляется каждые 10 с)
+      и журнал действий на этом устройстве. Сайт статический, без сервера, поэтому пользователей
+      на других компьютерах он не видит — для этого нужен сервер (Firebase/Supabase).
+    </div>
+    <div class="kpis" style="margin-top:12px">
+      <div class="kpi"><div class="lbl">Сейчас на сайте</div><div class="val"><span id="admOnline">–</span></div></div>
+      <div class="kpi"><div class="lbl">Записей в журнале</div><div class="val"><span id="admLogCount">–</span></div></div>
+      <div class="kpi"><div class="lbl">Учётных записей</div><div class="val"><span id="admUserCount">–</span></div></div>
+      <div class="kpi"><div class="lbl">Вы вошли как</div><div class="val" style="font-size:16px"><span id="admRole">–</span></div></div>
+    </div>
+  </div>
+
+  <div class="cards" style="margin-top:16px">
+    <div class="card">
+      <h2>Кто на сайте <span class="tag">активность ≤ 45 с</span></h2>
+      <div class="scroll" style="max-height:320px"><table>
+        <thead><tr><th>Пользователь</th><th>Роль</th><th>Экран</th><th class="num">Был(а)</th></tr></thead>
+        <tbody id="admOnlineBody"></tbody>
+      </table></div>
+      <div class="metricnote">Каждая вкладка сайта отмечается здесь как отдельная сессия.</div>
+    </div>
+    <div class="card">
+      <h2>Журнал действий <span class="tag">последние 100</span></h2>
+      <div class="scroll" style="max-height:320px"><table>
+        <thead><tr><th class="num">Время</th><th>Кто</th><th>Действие</th></tr></thead>
+        <tbody id="admLogBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Учётные записи <span class="tag">добавление и удаление</span></h2>
+    <form class="admform" id="admUserForm" autocomplete="off">
+      <label>Логин<input id="admNewUser" required pattern="[a-z0-9_.-]{3,24}" placeholder="operator1"></label>
+      <label>Пароль<input id="admNewPass" type="password" required minlength="6" placeholder="минимум 6 символов"></label>
+      <label>Роль<select id="admNewRole">
+        <option value="viewer">Наблюдатель</option>
+        <option value="analyst">Аналитик</option>
+        <option value="admin">Администратор</option>
+      </select></label>
+      <button class="primary" type="submit">Добавить</button>
+    </form>
+    <div class="gerr" id="admUserErr" role="alert"></div>
+    <div class="scroll" style="max-height:300px"><table>
+      <thead><tr><th>Логин</th><th>Роль</th><th>Источник</th><th></th></tr></thead>
+      <tbody id="admUsersBody"></tbody>
+    </table></div>
+    <div class="metricnote">
+      Локальные записи действуют только в этом браузере. Чтобы добавить навсегда для всех,
+      скопируйте строку ниже и вставьте её в массив <b>USERS</b> в <b>index.html</b>.
+    </div>
+    <div class="usercode" id="admUserCode" hidden></div>
+  </div>
+</div>
+
 <footer>
   Учебная модель производства биопрепаратов. Горизонт — 8760 ч с 01.01 00:00.
   Числа округлены при отображении; расчёты на полной точности. Не является фактическими данными BIOCAD.
@@ -503,7 +576,7 @@ const ROLES={
   guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt","flow","protein"],ro:true},
   viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi","protein"],ro:true},
   analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow","live","protein"],ro:false},
-  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","protein","sim"],ro:false}
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","protein","sim","admin"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -513,7 +586,7 @@ const USERS=[
   {u:"viewer", s:"28dc77a6",h:"2ecd12a48496976078c61438752d04d7dcac4548a0488cb2b2bed9f23c9256d5",r:"viewer"}
 ];
 const SESSION_KEY="dd.session", SESSION_TTL=8*3600*1000;
-let allowedViews=[], readOnly=false;
+let allowedViews=[], readOnly=false, currentUser=null, currentRole=null;
 
 async function sha256Hex(str){
   const data=new TextEncoder().encode(str);
@@ -550,6 +623,7 @@ function disableEditing(){
 }
 function applyRole(session){
   const role=ROLES[session.r];
+  currentUser=session.u; currentRole=session.r;
   allowedViews=role.views.slice();
   readOnly=!!role.ro;
   document.body.classList.toggle("readonly",readOnly);
@@ -571,6 +645,8 @@ function unlock(session){
   document.getElementById("gate").hidden=true;
   document.body.classList.remove("locked");
   renderLoad();
+  touchSession();
+  logAction("вход", ROLES[session.r]?ROLES[session.r].name:session.r);
   if(currentView==="gantt")setTimeout(()=>drawGantt(currentT),30);
 }
 function lock(){
@@ -596,7 +672,7 @@ async function doLogin(ev){
   }
   btn.disabled=true;btn.textContent="Проверяем…";
   try{
-    const user=USERS.find(x=>x.u===login);
+    const user=allUsers().find(x=>x.u===login);
     let ok=false;
     if(user)ok=(await sha256Hex(user.s+":"+pass))===user.h;
     else await sha256Hex("no-user:"+pass); // одинаковое время ответа
@@ -616,12 +692,139 @@ function bootAuth(){
   document.getElementById("gateForm").addEventListener("submit",doLogin);
   document.getElementById("guestBtn").addEventListener("click",enterGuest);
   document.getElementById("logoutBtn").addEventListener("click",()=>{
+    logAction("выход","");
+    removeSession();
     clearSession();
     location.reload();
   });
   const s=readSession();
   if(s)unlock(s);else lock();
 }
+
+/* ================= АДМИН: сессии, журнал, учётные записи ================= */
+const LOCAL_USERS_KEY="dd.localUsers", SESSIONS_KEY="dd.sessions", ACTIONS_KEY="dd.actions";
+const ONLINE_MS=45000, PRESENCE_MS=10000;
+const SID=(()=>{
+  let s=sessionStorage.getItem("dd.sid");
+  if(!s){s=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random());sessionStorage.setItem("dd.sid",s);}
+  return s;
+})();
+let lastScenLog=0;
+
+function escHtml(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function loadLocalUsers(){
+  try{const a=JSON.parse(localStorage.getItem(LOCAL_USERS_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return[];}
+}
+function saveLocalUsers(a){localStorage.setItem(LOCAL_USERS_KEY,JSON.stringify(a));}
+function allUsers(){return USERS.concat(loadLocalUsers());}
+function readSessions(){
+  try{const m=JSON.parse(localStorage.getItem(SESSIONS_KEY)||"{}");return m&&typeof m==="object"?m:{};}catch(e){return{};}
+}
+function writeSessions(m){localStorage.setItem(SESSIONS_KEY,JSON.stringify(m));}
+function readActions(){
+  try{const a=JSON.parse(localStorage.getItem(ACTIONS_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return[];}
+}
+function logAction(type,detail){
+  if(!currentUser)return;
+  const list=readActions();
+  list.unshift({t:Date.now(),u:currentUser,r:currentRole,type,detail:detail||""});
+  localStorage.setItem(ACTIONS_KEY,JSON.stringify(list.slice(0,300)));
+  if(currentView==="admin")renderAdmin();
+}
+function touchSession(){
+  if(!currentUser)return;
+  const m=readSessions();
+  m[SID]={u:currentUser,r:currentRole,view:currentView,seen:Date.now()};
+  const now=Date.now();
+  for(const k in m){if(!m[k]||now-(m[k].seen||0)>120000)delete m[k];}
+  writeSessions(m);
+}
+function removeSession(){
+  const m=readSessions();delete m[SID];writeSessions(m);
+}
+const VIEW_NAMES={kpi:"Сводка",schedule:"Расписание",load:"Загрузка",gantt:"Гантт",
+  flow:"Поток серии",live:"Рост культуры",protein:"Белки",sim:"Симулятор",admin:"Админ"};
+function fmtWhen(ts){
+  const d=new Date(ts);
+  return d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+function renderAdmin(){
+  const onlineBody=document.getElementById("admOnlineBody");
+  if(!onlineBody)return;
+  const now=Date.now();
+  const m=readSessions();
+  const online=Object.entries(m).filter(([,s])=>s&&now-(s.seen||0)<=ONLINE_MS)
+    .sort((a,b)=>(b[1].seen||0)-(a[1].seen||0));
+  document.getElementById("admOnline").textContent=online.length;
+  onlineBody.innerHTML=online.length?online.map(([id,s])=>{
+    const role=ROLES[s.r];
+    const age=Math.max(0,Math.round((now-(s.seen||now))/1000));
+    return `<tr><td><span class="online"></span><b>${escHtml(s.u)}</b>${id===SID?' <span class="tag">это вы</span>':""}</td>
+      <td><span class="pill ${role?role.cls:""}">${escHtml(role?role.name:s.r)}</span></td>
+      <td>${escHtml(VIEW_NAMES[s.view]||s.view||"—")}</td>
+      <td class="num">${age} с</td></tr>`;
+  }).join(""):`<tr><td colspan="4" style="color:var(--dim)">Нет активных сессий</td></tr>`;
+
+  const acts=readActions();
+  document.getElementById("admLogCount").textContent=acts.length;
+  document.getElementById("admLogBody").innerHTML=acts.slice(0,100).map(a=>
+    `<tr><td class="num">${fmtWhen(a.t)}</td><td><b>${escHtml(a.u)}</b></td>
+      <td>${escHtml(a.type)}${a.detail?" · "+escHtml(a.detail):""}</td></tr>`
+  ).join("")||`<tr><td colspan="3" style="color:var(--dim)">Журнал пуст</td></tr>`;
+
+  const users=allUsers();
+  document.getElementById("admUserCount").textContent=users.length;
+  document.getElementById("admRole").textContent=(currentUser||"—")+" · "+((ROLES[currentRole]||{}).name||currentRole||"—");
+  document.getElementById("admUsersBody").innerHTML=users.map(x=>{
+    const builtin=USERS.some(y=>y.u===x.u);
+    return `<tr><td><b>${escHtml(x.u)}</b></td>
+      <td><span class="pill ${(ROLES[x.r]||{}).cls||""}">${escHtml((ROLES[x.r]||{}).name||x.r)}</span></td>
+      <td>${builtin?"встроенная":"локальная"}</td>
+      <td class="num">${builtin?"":`<button type="button" data-del="${escHtml(x.u)}">Удалить</button>`}</td></tr>`;
+  }).join("");
+}
+function makeSalt(){
+  const a=new Uint8Array(4);crypto.getRandomValues(a);
+  return Array.from(a).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function addAdminUser(ev){
+  ev.preventDefault();
+  const uEl=document.getElementById("admNewUser"),pEl=document.getElementById("admNewPass"),
+        rEl=document.getElementById("admNewRole"),err=document.getElementById("admUserErr");
+  const u=uEl.value.trim().toLowerCase(),p=pEl.value,r=rEl.value;
+  err.textContent="";
+  if(!/^[a-z0-9_.-]{3,24}$/.test(u)){err.textContent="Логин: 3–24 символа, латиница/цифры/._-";return;}
+  if(p.length<6){err.textContent="Пароль — минимум 6 символов.";return;}
+  if(!ROLES[r]||r==="guest"){err.textContent="Выберите роль.";return;}
+  if(allUsers().some(x=>x.u===u)){err.textContent="Такой логин уже существует.";return;}
+  const salt=makeSalt();
+  const h=await sha256Hex(salt+":"+p);
+  const list=loadLocalUsers();
+  list.push({u,s:salt,h,r});
+  saveLocalUsers(list);
+  logAction("учётка","добавлена "+u+" ("+r+")");
+  document.getElementById("admUserForm").reset();
+  const code=document.getElementById("admUserCode");
+  code.hidden=false;
+  code.textContent=`  {u:"${u}", s:"${salt}", h:"${h}", r:"${r}"},`;
+  renderAdmin();
+}
+document.getElementById("admUserForm").addEventListener("submit",addAdminUser);
+document.getElementById("admUsersBody").addEventListener("click",e=>{
+  const b=e.target.closest("[data-del]");
+  if(!b)return;
+  if(!confirm("Удалить локальную учётную запись «"+b.dataset.del+"»?"))return;
+  saveLocalUsers(loadLocalUsers().filter(x=>x.u!==b.dataset.del));
+  logAction("учётка","удалена "+b.dataset.del);
+  renderAdmin();
+});
+setInterval(()=>{
+  if(!currentUser)return;
+  touchSession();
+  if(currentView==="admin")renderAdmin();
+},PRESENCE_MS);
 
 /* ================= ДАННЫЕ ================= */
 const OPS = [
@@ -1725,6 +1928,9 @@ document.querySelectorAll(".tab").forEach(t=>{
     if(currentView==="flow")renderFlow();
     if(currentView==="live")livePaint(true);
     if(currentView==="protein")renderProtein();
+    if(currentView==="admin")renderAdmin();
+    touchSession();
+    logAction("вкладка", t.textContent.trim());
   });
 });
 
@@ -1905,6 +2111,7 @@ document.querySelectorAll("#v-protein .sitbtn").forEach(b=>{
 document.getElementById("protSel").addEventListener("change",e=>{
   proteinSel=e.target.value;
   renderProtein();
+  logAction("серия", proteinSel==="all"?"все серии":proteinSel);
 });
 
 /* ============ Симулятор ============ */
@@ -1924,6 +2131,7 @@ function applyScenario(params, name){
   // Гость/наблюдатель не могут менять данные: отклоняем любые нестандартные параметры
   if(readOnly&&(params.titr!==1||params.ds!==1||params.extraBR!==0||(params.batches&&params.batches!==24)))return;
   activeParams={...params, name};
+  if(Date.now()-lastScenLog>1500){lastScenLog=Date.now();logAction("сценарий",name);}
   const n=params.batches||24;
   let rows,events;
   if(n!==24){
