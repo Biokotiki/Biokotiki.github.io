@@ -336,6 +336,9 @@ body.readonly .roNote{display:block}
       как освободится блок очистки, поэтому к началу DS продукт уже готов: DS01 → DS04 идут подряд,
       без ожидания сырья, с мойкой после каждой операции и мойкой блока после продукта.
       Если нажать старт слишком рано, симулятор откажет и подскажет расчётный час запуска.
+      <b>Аварии из сводки учитываются:</b> пока оборудование в простое (красная полоса на дорожке),
+      операции на него не назначаются — серия сдвигается, а если из-за этого продукт опаздывает,
+      очистка ждёт, и это видно в журнале.
       <i>Учебный режим: число одновременных культур подбирается так, чтобы очистка не простаивала.</i>
     </div>
   </div>
@@ -1217,9 +1220,56 @@ function renderFlow(){
 }
 
 /* ============ Живой симулятор роста культуры ============ */
-const LIVE={t:0,playing:false,speed:20,lastTs:0,lastPaint:-1e9,batches:[],log:[],downFree:0,seq:0,xMax:2400,maxBatches:6};
+const LIVE={t:0,playing:false,speed:20,lastTs:0,lastPaint:-1e9,batches:[],log:[],downFree:0,seq:0,xMax:2400,maxBatches:12};
 const LIVE_UP=OPS.filter(o=>o.id.indexOf("US")===0);
 const LIVE_DS=OPS.filter(o=>o.id.indexOf("DS")===0);
+/* простои оборудования из сводки (аварии) и занятость установок */
+const LIVE_BLOCKS={}, LIVE_FREE={};
+const STAGE_OF_RES={CHR1:"DS01",CHR2:"DS02",VF:"DS03",UFDF:"DS04",
+  WAVE1:"US04",WAVE2:"US04","BR100-1":"US05","BR100-2":"US05",
+  "BR1000-1":"US06","BR1000-2":"US06",
+  "INC1-S1":"US03","INC1-S2":"US03","INC1-S3":"US03","INC1-S4":"US03",
+  "INC2-S1":"US03","INC2-S2":"US03","INC2-S3":"US03","INC2-S4":"US03"};
+
+function liveBuildBlocks(){
+  for(const k in LIVE_BLOCKS)delete LIVE_BLOCKS[k];
+  const evs=typeof activeEvents!=="undefined"&&activeEvents?activeEvents:EVENTS;
+  for(const ev of evs){
+    if(ev.type.indexOf("Авария")!==0)continue;           // «ожидание» — не простой
+    (LIVE_BLOCKS[ev.res]=LIVE_BLOCKS[ev.res]||[]).push([ev.st,ev.en]);
+  }
+  for(const k in LIVE_BLOCKS)LIVE_BLOCKS[k].sort((a,b)=>a[0]-b[0]);
+}
+/* ближайшее время старта операции на установке с учётом аварий */
+function unitSlot(unit,ready,dur,blocks){
+  let s=Math.max(0,ready);
+  const bs=(blocks||LIVE_BLOCKS)[unit]||[];
+  for(let g=0;g<10;g++){
+    const hit=bs.find(b=>s<b[1]&&s+dur>b[0]);
+    if(!hit)break;
+    s=hit[1];
+  }
+  return s;
+}
+/* выбираем установку группы: самая ранняя, при равенстве — «своя» линия продукта */
+function pickUnit(op,ready,prod,blocks){
+  const units=GROUPS[op.grp];
+  const pref=prod==="A"?0:1;
+  let best=null;
+  units.forEach((u,i)=>{
+    const s=unitSlot(u,ready,op.proc,blocks);
+    if(!best||s<best.s-1e-9||(Math.abs(s-best.s)<1e-9&&i===pref))best={unit:u,s,i};
+  });
+  return best;
+}
+function simulateUpEnd(launch,prod){
+  let t=launch;
+  for(const op of LIVE_UP){
+    const p=pickUnit(op,t,prod,LIVE_BLOCKS);
+    t=p.s+op.proc;
+  }
+  return t;
+}
 
 /* Концентрация, млн/мл, по возрасту культуры в сутках (0..12) */
 function cellConc(day){
@@ -1230,9 +1280,21 @@ function cellConc(day){
 }
 function fH(h){return Math.round(h)+" ч";}
 /* План без простоя: следующая популяция должна закончить апстрим ровно к тому
-   моменту, когда освободится блок очистки. */
+   моменту, когда освободится блок очистки (с учётом аварий оборудования). */
 const UP_TOTAL=LIVE_UP.reduce((s,o)=>s+o.proc,0);
-function livePlanLaunch(){return Math.max(0,LIVE.downFree-UP_TOTAL);}
+function livePlanLaunch(){
+  if(!LIVE.batches.length)return 0;
+  const target=LIVE.downFree;
+  const prod=(LIVE.seq+1)%2===1?"A":"B";
+  let L=Math.max(0,target-UP_TOTAL);
+  for(let k=0;k<6;k++){
+    const end=simulateUpEnd(L,prod);
+    const d=end-target;
+    if(Math.abs(d)<0.5)break;
+    L=Math.max(0,L-d);
+  }
+  return L;
+}
 function liveCanStart(){return LIVE.batches.length===0||LIVE.t+0.5>=livePlanLaunch();}
 function liveCurrent(){
   /* для графика роста показываем самую молодую культуру, которая сейчас в US06 */
@@ -1250,6 +1312,7 @@ function liveStageOf(b){
   return LIVE.t>=b.end?b.stages[b.stages.length-1]:null;
 }
 function liveLaunch(auto){
+  liveBuildBlocks();
   const plan=livePlanLaunch();
   if(!liveCanStart()){
     LIVE.log.unshift(`⏳ ${fH(LIVE.t)} — рано: продукт будет готов раньше, чем освободится очистка (план запуска — ${fH(plan)})`);
@@ -1268,28 +1331,47 @@ function liveLaunch(auto){
   let t=LIVE.t;
   let mass=prod==="A"?avgTiter.A:avgTiter.B;
   const stages=[];
-  for(const op of LIVE_UP){stages.push({op:op.id,start:t,end:t+op.proc});t+=op.proc;}
+  /* апстрим: ставим на конкретные установки с учётом простоев */
+  for(const op of LIVE_UP){
+    const p=pickUnit(op,t,prod,LIVE_BLOCKS);
+    stages.push({op:op.id,start:p.s,end:p.s+op.proc,unit:p.unit});
+    t=p.s+op.proc;
+  }
   const us06=stages[stages.length-1];
+  /* даунстрим: последовательно, с учётом простоев и мойки */
+  let dsWait=Math.max(0,LIVE.downFree-t);
+  t=Math.max(t,LIVE.downFree);
   for(const op of LIVE_DS){
     const cap=COLCAP[op.id];
     const cyc=cap?Math.max(1,Math.ceil(mass/cap)):1;
     const dur=op.proc*cyc;
-    stages.push({op:op.id,start:t,end:t+dur,cycles:cyc});
-    t+=dur+(op.clean||0);
+    const unit=GROUPS[op.grp][0];
+    let s=t;
+    for(let g=0;g<10;g++){
+      const hit=(LIVE_BLOCKS[unit]||[]).find(b=>s<b[1]&&s+dur>b[0]);
+      if(!hit)break;
+      s=hit[1];
+    }
+    if(s>t+0.5)dsWait+=s-t;
+    stages.push({op:op.id,start:s,end:s+dur,cycles:cyc,unit});
+    t=s+dur;
     mass*=op.yield;
   }
   const dsEnd=t;
-  t+=PRODUCT_WASH;
-  const b={id,prod,launch:LIVE.t,stages,end:t,us06,mass,stage:-1,dsEnd};
+  const free=dsEnd+((OP_BY_ID.DS04||{}).clean||0)+PRODUCT_WASH;
+  const b={id,prod,launch:LIVE.t,stages,end:free,us06,mass,stage:-1,dsEnd,dsWait};
   LIVE.batches.push(b);
-  LIVE.downFree=t;
-  LIVE.xMax=Math.max(2400,Math.ceil(t+200));
+  LIVE.downFree=free;
+  LIVE.xMax=Math.max(2400,Math.ceil(free+200));
   LIVE.log.unshift(`▶ ${fH(LIVE.t)} — популяция ${id} стартовала в US01: 0,1 млн/мл, апстрим ${UP_TOTAL} ч`);
+  if(dsWait>1)LIVE.log.unshift(`⏱ ${fH(b.stages.find(s=>s.op==="DS01").start)} — ${id}: очистка ждала продукт ${Math.round(dsWait)} ч (простой оборудования)`);
   livePaint(true);
   return true;
 }
 function liveReset(){
   LIVE.t=0;LIVE.playing=false;LIVE.batches=[];LIVE.log=[];LIVE.downFree=0;LIVE.seq=0;LIVE.xMax=2400;LIVE.lastPaint=-1e9;
+  for(const k in LIVE_FREE)delete LIVE_FREE[k];
+  liveBuildBlocks();
   LIVE.log.unshift("⟲ симуляция сброшена");
   livePaint(true);
 }
@@ -1383,6 +1465,18 @@ function liveLanesSvg(){
         }
       }
     }
+    /* простои оборудования из сводки: пока идёт авария, сюда ничего не назначается */
+    for(const res in LIVE_BLOCKS){
+      if(STAGE_OF_RES[res]!==lane.op.id)continue;
+      for(const [a,b] of LIVE_BLOCKS[res]){
+        if(a>LIVE.xMax)continue;
+        const x1=X(Math.max(a,0)),x2=X(Math.min(b,LIVE.xMax));
+        if(x2-x1<1)continue;
+        body+=`<rect x="${x1.toFixed(1)}" y="${y-2}" width="${(x2-x1).toFixed(1)}" height="${h-2}"
+          fill="rgba(255,92,92,.22)" stroke="rgba(255,92,92,.55)" stroke-width="1">
+          <title>Авария ${res}: ${Math.round(a)}–${Math.round(b)} ч — оборудование не работает</title></rect>`;
+      }
+    }
     y+=h;
   });
   const mx=X(LIVE.t).toFixed(1);
@@ -1450,6 +1544,11 @@ function livePaint(force){
   document.getElementById("liveClock").textContent="t = "+Math.round(LIVE.t)+" ч";
   document.getElementById("livePhase").textContent=st?st.op:"ожидание запуска";
   const planTxt=LIVE.batches.length>=LIVE.maxBatches?"линия заполнена":(LIVE.batches.length?fH(livePlanLaunch()):"сейчас");
+  let failN=0,failH=0;
+  for(const res in LIVE_BLOCKS)for(const [a,b] of LIVE_BLOCKS[res]){
+    if(a>LIVE.xMax)continue;
+    failN++;failH+=Math.min(b,LIVE.xMax)-Math.max(a,0);
+  }
   stats.innerHTML=[
     {l:"Серия",v:cur?cur.id:"—"},
     {l:"Этап",v:st?st.op:"—"},
@@ -1458,7 +1557,8 @@ function livePaint(force){
     {l:"Жизнеспособные",v:(conc*0.95).toFixed(2)},
     {l:"Всего клеток",v:Math.round(conc*1000).toLocaleString("ru-RU")+" млрд"},
     {l:"След. запуск",v:planTxt,c:"var(--b)"},
-    {l:"Даунстрим",v:busy?"занят до "+Math.round(LIVE.downFree)+" ч":"свободен",c:busy?"var(--warn)":"var(--ok)"}
+    {l:"Даунстрим",v:busy?"занят до "+Math.round(LIVE.downFree)+" ч":"свободен",c:busy?"var(--warn)":"var(--ok)"},
+    {l:"Аварии",v:failN?failN+" · "+Math.round(failH)+" ч":"нет",c:failN?"var(--warn)":"var(--ok)"}
   ].map(x=>`<div class="kpi"><div class="lbl">${x.l}</div><div class="val" style="font-size:16px${x.c?",color:"+x.c:""}">${x.v}</div></div>`).join("");
 
   document.getElementById("liveLanes").innerHTML=liveLanesSvg();
@@ -1571,6 +1671,7 @@ function applyScenario(params, name){
   rows=applyTiter(rows, params.titr||1);
   activeRows=rows;
   activeEvents=events;
+  liveBuildBlocks();
   activeDelta=n===24?scenarioDelta(rows):(()=>{
     const base=generatePlan(n,{ds:1,extraBR:0});
     const baseEnd=Math.max(...base.rows.map(r=>r.end));
@@ -1653,7 +1754,8 @@ function reschedule(rows, params){
     events.push({id:"E-SIM",st,en:st+extra,res:"BR1000-1",type:"Авария (симуляция)"});
   }
   const blocks={};
-  for(const ev of events)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
+  /* блокируют оборудование только аварии; «ожидание» — это отклонение, а не простой */
+  for(const ev of events)if(ev.type.indexOf("Авария")===0)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
 
   // копии строк с новыми длительностями DS
   const work=rows.map(r=>{
@@ -1749,7 +1851,7 @@ function generatePlan(n,params){
   const dsScale=params.ds||1, extra=params.extraBR||0;
   const events=EVENTS.slice();
   const blocks={};
-  for(const ev of events)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
+  for(const ev of events)if(ev.type.indexOf("Авария")===0)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
   if(extra>0){
     const st=4300;
     events.push({id:"E-SIM",st,en:st+extra,res:"BR1000-1",type:"Авария (симуляция)"});
