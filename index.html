@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Цифровой двойник производства BIOCAD · S01 2026</title>
 <meta name="description" content="Цифровой двойник производства BIOCAD: расписание 24 серий антител BIO-A и BIO-B, загрузка ресурсов, Гантт-плеер и симулятор сценариев. Учебная модель-план.">
-<meta name="theme-color" content="#0e141b">
+<meta name="theme-color" content="#141c26">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧬%3C/text%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Цифровой двойник производства BIOCAD · S01 2026">
 <meta property="og:description" content="Расписание, загрузка ресурсов и симулятор сценариев производства антител BIO-A и BIO-B. Учебная модель-план.">
 <style>
 :root{
-  --bg:#0e141b; --panel:#16222e; --panel2:#1c2b3a; --line:#2a3c4e;
+  --bg:#141c26; --panel:#1c2a39; --panel2:#243648; --line:#32465b;
   --ink:#e8eef5; --muted:#8fa3b5; --dim:#5f7385;
   --a:#4cc2ff; --b:#ffb04c; --us:#2fa06e; --ds:#8a7bff;
   --warn:#ff5c5c; --ok:#3ddc84; --prep:#e8b04c; --proc:#3b82f6; --clean:#8a7bff;
@@ -89,7 +89,7 @@ footer{margin-top:26px;color:var(--dim);font-size:11.5px;border-top:1px solid va
 /* ===== Доступ ===== */
 body.locked{overflow:hidden}
 .gate{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:radial-gradient(900px 520px at 50% -10%,#1b2c3d 0%,var(--bg) 62%)}
+  background:radial-gradient(900px 520px at 50% -10%,#22354a 0%,var(--bg) 62%)}
 .gate[hidden]{display:none}
 .gbox{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:16px;
   padding:26px 24px 22px;box-shadow:0 24px 70px rgba(0,0,0,.5)}
@@ -119,7 +119,8 @@ body.locked{overflow:hidden}
 body.readonly .editable,
 body.readonly #v-sim input,
 body.readonly #v-sim button,
-body.readonly #v-sim .scen button{opacity:.5;pointer-events:none}
+body.readonly #v-sim .scen button,
+body.readonly #v-protein .sitbtn{opacity:.5;pointer-events:none}
 body.readonly .tab[data-v="sim"]{display:none!important}
 .roNote{display:none;margin:0 0 12px;padding:8px 12px;border-radius:8px;font-size:12.5px;color:var(--prep);
   background:rgba(232,176,76,.1);border:1px solid rgba(232,176,76,.35)}
@@ -146,6 +147,44 @@ body.readonly .roNote{display:block}
   padding:6px 9px;font:inherit;font-size:12.5px}
 .checkline{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
 .checkline input{accent-color:var(--a)}
+
+/* ===== Белки ===== */
+.protbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.protbar label{color:var(--muted);font-size:12.5px}
+.protbar select{padding:7px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  color:var(--ink);font:inherit;font-size:13px;min-width:190px}
+.protbar select:focus{outline:none;border-color:var(--a)}
+.sitbtn{padding:6px 12px;font-size:12.5px}
+.sitbtn.on{background:var(--a);border-color:var(--a);color:#05222f;font-weight:600}
+.protgrid{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:18px}
+@media(max-width:900px){.protgrid{grid-template-columns:1fr}}
+.cascade{display:flex;flex-direction:column;gap:9px}
+.casc{display:grid;grid-template-columns:112px 1fr 158px;gap:10px;align-items:center;font-size:12.5px}
+.casc .nm{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.casc .nm b{color:var(--ink)}
+.casc .track{height:28px;background:var(--panel2);border-radius:7px;overflow:hidden}
+.casc .fill{height:100%;border-radius:7px;display:flex;align-items:center;justify-content:flex-end;
+  padding:0 8px;font-size:11px;font-weight:700;color:#05222f;white-space:nowrap;min-width:0}
+.casc .vs{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.casc .vs small{color:var(--dim);font-size:11px}
+.ychip{display:inline-block;font-size:10.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);
+  border-radius:6px;padding:1px 6px;margin-left:6px;background:var(--panel2);vertical-align:1px}
+.chrom{margin-bottom:16px}
+.chrom:last-child{margin-bottom:0}
+.chromhead{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;
+  color:var(--muted);margin-bottom:6px;gap:8px}
+.chromhead b{color:var(--ink);font-size:13px}
+.chromhead .kv{color:var(--ink);font-variant-numeric:tabular-nums}
+.tiers{display:flex;gap:6px}
+.tier{flex:1;height:12px;border-radius:4px;background:var(--panel2);border:1px solid var(--line)}
+.tier.on{background:var(--a);border-color:var(--a)}
+.tiercap{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-top:4px;
+  font-variant-numeric:tabular-nums}
+.metricnote{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.55}
+.metricnote b{color:var(--muted)}
+.protTable{font-size:11.5px}
+.protTable th,.protTable td{padding:5px 5px}
+.protTable th{font-size:10.5px}
 </style>
 </head>
 <body class="locked">
@@ -186,7 +225,7 @@ body.readonly .roNote{display:block}
   <b>Цифровой двойник — модель-план производства.</b> Данные теоретические учебные, не фактические показатели BIOCAD.
   Серии обрабатываются по release_h, при равенстве — по batch_id; для каждого этапа берётся самое раннее начало при свободном ресурсе.
   Аварии известны заранее и блокируют ресурс, начатые операции не прерываются; превышение лимита ожидания фиксируется как отклонение.
-  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Поток серии → Рост культуры → Симулятор.
+  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Поток серии → Рост культуры → Белки → Симулятор.
 </div>
 
 <div class="roNote" id="roNote">👁 Гостевой доступ — только просмотр. Изменение параметров и симулятор недоступны.</div>
@@ -198,6 +237,7 @@ body.readonly .roNote{display:block}
   <div class="tab" data-v="gantt">Гантт / плеер</div>
   <div class="tab" data-v="flow">Поток серии</div>
   <div class="tab" data-v="live">Рост культуры</div>
+  <div class="tab" data-v="protein">Белки</div>
   <div class="tab" data-v="sim">Симулятор</div>
 </div>
 
@@ -354,6 +394,60 @@ body.readonly .roNote{display:block}
   </div>
 </div>
 
+<!-- Protein -->
+<div class="view" id="v-protein">
+  <div class="card">
+    <h2>Белки: титр → выход → нагрузка → циклы очистки
+      <span class="tag" id="protScenTag">S01 · факт</span>
+      <span class="tag" id="protPlanTag">24 серии</span>
+    </h2>
+    <div class="protbar">
+      <label for="protSel">Объект</label>
+      <select id="protSel"></select>
+      <span class="quick" style="margin:0 2px 0 8px">Ситуация</span>
+      <button class="sitbtn" type="button" data-sit="s01">S01 · факт</button>
+      <button class="sitbtn" type="button" data-sit="hi">Титр +10%</button>
+      <button class="sitbtn" type="button" data-sit="lo">Титр −15%</button>
+      <button class="sitbtn" type="button" data-sit="ds">DS +20%</button>
+      <button class="sitbtn" type="button" data-sit="br">Простой BR1000 48 ч</button>
+    </div>
+    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:0">
+      <div class="kpi"><div class="lbl">Титр</div><div class="val"><span id="p_titer">–</span> <small>г/л</small></div></div>
+      <div class="kpi"><div class="lbl">Белок после US06</div><div class="val"><span id="p_in">–</span> <small>кг</small></div></div>
+      <div class="kpi"><div class="lbl">Выход очистки</div><div class="val"><span id="p_yield">–</span> <small>%</small></div></div>
+      <div class="kpi"><div class="lbl">Белок на выходе</div><div class="val"><span id="p_out">–</span> <small>кг</small></div></div>
+      <div class="kpi"><div class="lbl">Циклы CHR1 / CHR2</div><div class="val"><span id="p_cyc">–</span></div></div>
+      <div class="kpi"><div class="lbl">Нагрузка CHR1 / CHR2</div><div class="val" style="font-size:16px"><span id="p_load">–</span></div></div>
+    </div>
+    <div class="protgrid">
+      <div>
+        <h2 style="font-size:14px">Каскад очистки <span class="tag">фиксированный выход</span></h2>
+        <div class="cascade" id="cascade"></div>
+        <div class="metricnote" id="cascadeNote"></div>
+      </div>
+      <div>
+        <h2 style="font-size:14px">Нагрузка хроматографии <span class="tag">кг / цикл</span></h2>
+        <div id="chromBox"></div>
+        <div class="metricnote">
+          Число циклов задаёт длительность: <b>CHR1 — 12 ч/цикл</b>, <b>CHR2 — 10 ч/цикл</b>.
+          Поэтому рост массы белка добавляет цикл и сдвигает Гантт, не меняя фиксированный выход этапов.
+          Титр меняет массу и циклы; «DS +20%» и простой BR1000 меняют только время и сдвиг плана.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Все серии: титр, нагрузка и циклы <span class="tag" id="protTableTag">24 серии · S01</span></h2>
+    <div class="scroll" style="max-height:520px"><table class="protTable">
+      <thead><tr><th>Серия</th><th>Продукт</th><th class="num">Титр, г/л</th><th class="num">US06, кг</th>
+        <th class="num">CHR1 циклы</th><th class="num">CHR1 кг/цикл</th><th class="num">CHR2 циклы</th>
+        <th class="num">CHR2 кг/цикл</th><th class="num">DS04, кг</th><th class="num">Очистка, ч</th></tr></thead>
+      <tbody id="protTable"></tbody>
+    </table></div>
+  </div>
+</div>
+
 <!-- Sim -->
 <div class="view" id="v-sim">
   <div class="card">
@@ -406,10 +500,10 @@ body.readonly .roNote{display:block}
 /* ================= ДОСТУП ================= */
 /* Уровни: что видит каждая роль. */
 const ROLES={
-  guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt","flow"],ro:true},
-  viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi"],ro:true},
-  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow","live"],ro:false},
-  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","sim"],ro:false}
+  guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt","flow","protein"],ro:true},
+  viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi","protein"],ro:true},
+  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow","live","protein"],ro:false},
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","protein","sim"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -448,7 +542,7 @@ function clearSession(){
 }
 /* Режим «только просмотр»: блокируем все элементы изменения данных. */
 function disableEditing(){
-  document.querySelectorAll("#v-sim input,#v-sim button,.scen button").forEach(el=>{
+  document.querySelectorAll("#v-sim input,#v-sim button,.scen button,#v-protein .sitbtn").forEach(el=>{
     el.disabled=true;
     el.setAttribute("aria-disabled","true");
     el.setAttribute("tabindex","-1");
@@ -1630,7 +1724,187 @@ document.querySelectorAll(".tab").forEach(t=>{
     if(currentView==="load")renderLoad();
     if(currentView==="flow")renderFlow();
     if(currentView==="live")livePaint(true);
+    if(currentView==="protein")renderProtein();
   });
+});
+
+/* ============ Белки: титр → выход → нагрузка → циклы ============ */
+const DSP_STAGES=[
+  {op:"DS01",name:"Хроматография I",res:"CHR1",yield:.90,procPerCycle:12},
+  {op:"DS02",name:"Хроматография II",res:"CHR2",yield:.92,procPerCycle:10},
+  {op:"DS03",name:"Вирусная фильтрация",res:"VF",yield:.98,proc:6},
+  {op:"DS04",name:"Конц./диафильтр.",res:"UFDF",yield:.95,proc:8}
+];
+const DSP_YIELD=DSP_STAGES.reduce((a,s)=>a*s.yield,1);
+
+/* Циклы хроматографии — по ёмкости колонки из модели планировщика (COLCAP).
+   DS01/CHR1: 2,011 кг/цикл; DS02/CHR2: 1,414 кг/цикл; циклы = ceil(масса / ёмкость). */
+function chromCycles(res,mass){
+  const cap=COLCAP[res==="CHR1"?"DS01":res==="CHR2"?"DS02":null];
+  return cap?Math.max(1,Math.ceil(mass/cap)):1;
+}
+function chromCap(res){
+  return COLCAP[res==="CHR1"?"DS01":res==="CHR2"?"DS02":null]||0;
+}
+function proteinModel(b,titrScale){
+  const titer=b.titer*titrScale;
+  let m=titer;
+  const stages=DSP_STAGES.map(s=>{
+    const inp=m, out=inp*s.yield;
+    const cycles=chromCycles(s.res,inp);
+    const hours=s.procPerCycle?s.procPerCycle*cycles:s.proc;
+    m=out;
+    return {...s,in:inp,out,cycles,hours,kgPerCycle:inp/cycles};
+  });
+  return {
+    id:b.id,prod:b.prod,titer,in:titer,out:m,stages,
+    cyc1:stages[0].cycles,cyc2:stages[1].cycles,
+    load1:stages[0].kgPerCycle,load2:stages[1].kgPerCycle,
+    dspHours:stages.reduce((a,s)=>a+s.hours,0)
+  };
+}
+
+let proteinSel="all";
+function proteinPlanBatches(){
+  return (typeof activeBatches!=="undefined"&&activeBatches)?activeBatches:BATCHES;
+}
+function buildProtOptions(){
+  const sel=document.getElementById("protSel");
+  if(!sel)return;
+  const list=proteinPlanBatches();
+  const sig=String(list.length);
+  if(sel.options.length&&sel.dataset.sig===sig)return;
+  const a=list.filter(b=>b.prod==="BIO-A").length;
+  const bb=list.filter(b=>b.prod==="BIO-B").length;
+  sel.innerHTML=`<option value="all">Все серии (${list.length})</option>
+    <option value="BIO-A">BIO-A (${a})</option>
+    <option value="BIO-B">BIO-B (${bb})</option>`+
+    list.map(b=>`<option value="${b.id}">${b.id} · ${b.prod}</option>`).join("");
+  sel.dataset.sig=sig;
+  if(![...sel.options].some(o=>o.value===proteinSel))proteinSel="all";
+  sel.value=proteinSel;
+}
+function proteinBatchList(){
+  const list=proteinPlanBatches();
+  if(proteinSel==="all")return list.slice();
+  if(proteinSel==="BIO-A"||proteinSel==="BIO-B")return list.filter(b=>b.prod===proteinSel);
+  const b=list.find(x=>x.id===proteinSel);
+  return b?[b]:list.slice();
+}
+function tierLimits(cap){
+  return `<span>≤${fmt(cap)} кг → 1</span><span>${fmt(cap)}–${fmt(cap*2)} → 2</span><span>&gt;${fmt(cap*2)} → 3</span>`;
+}
+function tierBlock(label,sub,mass,cycles,load,cap,total,count){
+  const cells=[1,2,3].map(n=>`<div class="tier ${cycles>=n?"on":""}"></div>`).join("");
+  const cycTxt=count>1?`1–${cycles} цикл. (всего ${total})`:`${cycles} цикл.`;
+  const massTxt=count>1?`суммарная масса ${fmt(mass)} кг по ${count} сериям`:`масса на входе ${fmt(mass)} кг → ${cycles} цикл(ов)`;
+  return `<div class="chrom">
+    <div class="chromhead"><span><b>${label}</b> · ${sub}</span>
+      <span class="kv">${fmt(load)} кг/цикл · ${cycTxt}</span></div>
+    <div class="tiers">${cells}</div>
+    <div class="tiercap">${tierLimits(cap)}</div>
+    <div class="metricnote" style="margin-top:6px">${massTxt}</div>
+  </div>`;
+}
+function renderProtein(){
+  if(!document.getElementById("protSel"))return;
+  buildProtOptions();
+  const sel=document.getElementById("protSel");
+  if(sel)sel.value=proteinSel;
+  const ts=activeParams.titr||1;
+  const models=proteinBatchList().map(b=>proteinModel(b,ts));
+  const multi=models.length>1;
+  const titer=models.reduce((a,m)=>a+m.titer,0)/models.length;
+  const massIn=models.reduce((a,m)=>a+m.in,0);
+  const massOut=models.reduce((a,m)=>a+m.out,0);
+  const cyc1=models.reduce((a,m)=>a+m.cyc1,0);
+  const cyc2=models.reduce((a,m)=>a+m.cyc2,0);
+  const load1=massIn/cyc1, load2=(massIn*DSP_STAGES[0].yield)/cyc2;
+
+  document.getElementById("p_titer").textContent=fmt(titer);
+  document.getElementById("p_in").textContent=fmt(massIn);
+  document.getElementById("p_yield").textContent=fmt1(DSP_YIELD*100);
+  document.getElementById("p_out").textContent=fmt(massOut);
+  document.getElementById("p_cyc").innerHTML=`${cyc1} / ${cyc2}`+(multi?` <small style="font-size:11px">сумма</small>`:"");
+  document.getElementById("p_load").innerHTML=`${fmt(load1)} / ${fmt(load2)} <small>кг</small>`;
+  document.getElementById("protScenTag").textContent=activeParams.name;
+  const nPlan=proteinPlanBatches().length;
+  document.getElementById("protPlanTag").textContent=`${nPlan} ${pluralRu(nPlan,["серия","серии","серий"])}`;
+  document.getElementById("protTableTag").textContent=`${models.length} ${pluralRu(models.length,["серия","серии","серий"])} · ${activeParams.name}`;
+  document.querySelectorAll("#v-protein .sitbtn").forEach(b=>{
+    const s=PROT_SITS[b.dataset.sit];
+    const n=activeParams.batches||24;
+    const on=!!s&&Math.abs(s.p.titr-ts)<1e-9&&Math.abs(s.p.ds-(activeParams.ds||1))<1e-9&&
+      (s.p.extraBR||0)===(activeParams.extraBR||0)&&(n===24);
+    b.classList.toggle("on",on);
+  });
+
+  // каскад: суммарные массы по этапам
+  const maxMass=Math.max(massIn,1e-9);
+  const colors=["#4cc2ff","#34d399","#f472b6","#a78bfa"];
+  let html=`<div class="casc"><span class="nm" title="Сбор после биореактора"><b>US06</b> · сбор</span>
+    <div class="track"><div class="fill" style="width:100%;background:var(--prep);color:#1d1405">${fmt(massIn)} кг</div></div>
+    <span class="vs">${fmt(massIn)} <small>кг</small></span></div>`;
+  DSP_STAGES.forEach((s,i)=>{
+    const inp=models.reduce((a,m)=>a+m.stages[i].in,0);
+    const out=models.reduce((a,m)=>a+m.stages[i].out,0);
+    const w=Math.max(2,out/maxMass*100);
+    html+=`<div class="casc" title="${s.name}">
+      <span class="nm"><b>${s.op}</b> · ${s.res}</span>
+      <div class="track"><div class="fill" style="width:${w}%;background:${colors[i]}">${w>18?fmt(out)+" кг":""}</div></div>
+      <span class="vs">${fmt(inp)} → <b>${fmt(out)}</b> <small>кг</small><br><span class="ychip">выход ${Math.round(s.yield*100)}%</span></span>
+    </div>`;
+  });
+  document.getElementById("cascade").innerHTML=html;
+
+  const titerNote=multi
+    ?`Средний титр по выборке ${fmt(titer)} г/л; масса входа — сумма по ${models.length} сериям.`
+    :`Титр серии ${models[0].id}: ${fmt(models[0].titer)} г/л → ${fmt(models[0].in)} кг белка после US06 (≈1 кг на 1 г/л при 1000 л).`;
+  document.getElementById("cascadeNote").innerHTML=
+    `${titerNote}<br>Выход очистки фиксирован: 0,90 × 0,92 × 0,98 × 0,95 = <b>${fmt1(DSP_YIELD*100)} %</b>, поэтому масса выхода зависит только от титра.`;
+
+  // хроматография: циклы и нагрузка
+  const maxCyc1=Math.max(...models.map(m=>m.cyc1));
+  const maxCyc2=Math.max(...models.map(m=>m.cyc2));
+  document.getElementById("chromBox").innerHTML=
+    tierBlock("CHR1","хроматография I",massIn,maxCyc1,load1,chromCap("CHR1"),cyc1,models.length)+
+    tierBlock("CHR2","хроматография II",massIn*DSP_STAGES[0].yield,maxCyc2,load2,chromCap("CHR2"),cyc2,models.length);
+
+  // таблица по сериям
+  const tb=document.getElementById("protTable");tb.innerHTML="";
+  for(const m of models){
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><b>${m.id}</b></td>
+      <td><span class="pill ${m.prod==="BIO-A"?"a":"b"}">${m.prod}</span></td>
+      <td class="num">${m.titer.toFixed(3)}</td><td class="num">${fmt(m.in)}</td>
+      <td class="num">${m.cyc1}</td><td class="num">${fmt(m.load1)}</td>
+      <td class="num">${m.cyc2}</td><td class="num">${fmt(m.load2)}</td>
+      <td class="num"><b>${fmt(m.out)}</b></td><td class="num">${fmt1(m.dspHours)}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+const PROT_SITS={
+  s01:{p:{titr:1,ds:1,extraBR:0},name:"S01 · факт"},
+  hi:{p:{titr:1.10,ds:1,extraBR:0},name:"Титр +10%"},
+  lo:{p:{titr:0.85,ds:1,extraBR:0},name:"Титр −15%"},
+  ds:{p:{titr:1,ds:1.20,extraBR:0},name:"DS +20%"},
+  br:{p:{titr:1,ds:1,extraBR:48},name:"Простой BR1000 48 ч"}
+};
+document.querySelectorAll("#v-protein .sitbtn").forEach(b=>{
+  b.addEventListener("click",()=>{
+    if(readOnly)return;
+    const s=PROT_SITS[b.dataset.sit];if(!s)return;
+    document.getElementById("titrScale").value=s.p.titr;
+    document.getElementById("dsLen").value=s.p.ds;
+    document.getElementById("failBR").value=s.p.extraBR;
+    syncUI(s.p);
+    applyScenario(s.p,s.name);
+  });
+});
+document.getElementById("protSel").addEventListener("change",e=>{
+  proteinSel=e.target.value;
+  renderProtein();
 });
 
 /* ============ Симулятор ============ */
@@ -1717,6 +1991,7 @@ function applyScenario(params, name){
     perc:lastCalc.planPerc,cycle:lastCalc.cycleAvg
   };
   drawSimOut([est]);
+  renderProtein();
 }
 
 function pluralRu(n,forms){
