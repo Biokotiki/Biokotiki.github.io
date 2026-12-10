@@ -124,6 +124,13 @@ body.readonly .tab[data-v="sim"]{display:none!important}
 .roNote{display:none;margin:0 0 12px;padding:8px 12px;border-radius:8px;font-size:12.5px;color:var(--prep);
   background:rgba(232,176,76,.1);border:1px solid rgba(232,176,76,.35)}
 body.readonly .roNote{display:block}
+/* Поток серии */
+#flowPair{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+#flowPair:focus{outline:none;border-color:var(--a)}
+.chartbox{width:100%;overflow:hidden}
+.chartbox svg{display:block;width:100%;height:auto}
+#flowSummary span{margin-right:12px}
 </style>
 </head>
 <body class="locked">
@@ -148,11 +155,11 @@ body.readonly .roNote{display:block}
 <div class="wrap">
 <header>
   <h1>Цифровой двойник производства BIOCAD · 2026</h1>
-  <div class="sub">Антитела BIO-A и BIO-B · асептический апстрим (US01–US06) + даунстрим-очистка (DS01–DS04) · 24 серии · горизонт 8760 ч · S01 факт</div>
+  <div class="sub">Антитела BIO-A и BIO-B · асептический апстрим (US01–US06) + даунстрим-очистка (DS01–DS04) · <span id="subBatches">24 серии</span> · горизонт 8760 ч · S01 факт</div>
   <div>
     <span class="chip">Сценарий <b id="scenName">S01 — факт</b></span>
     <span class="chip">Ресурсов <b>18</b></span>
-    <span class="chip">Серий <b>24</b></span>
+    <span class="chip">Серий <b id="chipBatches">24</b></span>
     <span class="chip">Горизонт <b>8760 ч</b></span>
     <span class="chip" id="whoChip" hidden>Вы: <b id="whoUser">—</b> · <span class="lvl" id="whoRole">—</span></span>
     <button id="logoutBtn" type="button" hidden>Выйти</button>
@@ -164,7 +171,7 @@ body.readonly .roNote{display:block}
   <b>Цифровой двойник — модель-план производства.</b> Данные теоретические учебные, не фактические показатели BIOCAD.
   Серии обрабатываются по release_h, при равенстве — по batch_id; для каждого этапа берётся самое раннее начало при свободном ресурсе.
   Аварии известны заранее и блокируют ресурс, начатые операции не прерываются; превышение лимита ожидания фиксируется как отклонение.
-  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Симулятор.
+  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Поток серии → Симулятор.
 </div>
 
 <div class="roNote" id="roNote">👁 Гостевой доступ — только просмотр. Изменение параметров и симулятор недоступны.</div>
@@ -174,6 +181,7 @@ body.readonly .roNote{display:block}
   <div class="tab" data-v="schedule">Расписание</div>
   <div class="tab" data-v="load">Загрузка</div>
   <div class="tab" data-v="gantt">Гантт / плеер</div>
+  <div class="tab" data-v="flow">Поток серии</div>
   <div class="tab" data-v="sim">Симулятор</div>
 </div>
 
@@ -183,7 +191,7 @@ body.readonly .roNote{display:block}
     <div class="kpi"><div class="lbl">Выпуск BIO-A</div><div class="val"><span id="kA">–</span> <small>кг</small></div></div>
     <div class="kpi"><div class="lbl">Выпуск BIO-B</div><div class="val"><span id="kB">–</span> <small>кг</small></div></div>
     <div class="kpi"><div class="lbl">Итого АФС</div><div class="val"><span id="kTot">–</span> <small>кг</small></div></div>
-    <div class="kpi"><div class="lbl">Завершено серий</div><div class="val"><span id="kBatch">–</span> <small>/ 24</small></div></div>
+    <div class="kpi"><div class="lbl">Завершено серий</div><div class="val"><span id="kBatch">–</span> <small id="kBatchTot">/ 24</small></div></div>
     <div class="kpi"><div class="lbl">Выполнение плана</div><div class="val"><span id="kPlan">–</span> <small>%</small></div></div>
     <div class="kpi two"><div class="lbl">Средний цикл серии</div><div class="val"><span id="kCycle">–</span> <small>ч</small></div></div>
   </div>
@@ -262,6 +270,30 @@ body.readonly .roNote{display:block}
   </div>
 </div>
 
+<!-- Flow: 10 этапов, две серии параллельно + последовательный даунстрим -->
+<div class="view" id="v-flow">
+  <div class="card">
+    <h2>Поток серии: 10 этапов <span class="tag" id="flowTag">A01 + B01</span></h2>
+    <div class="controls">
+      <label for="flowPair" style="color:var(--muted);font-size:12.5px">Пара серий</label>
+      <select id="flowPair"></select>
+      <span class="mini" id="flowSummary" style="margin:0"></span>
+    </div>
+    <div class="chartbox" id="flowChart"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:#4cc2ff"></i> BIO-A</span>
+      <span><i class="sw" style="background:#ffb04c"></i> BIO-B</span>
+      <span><i class="sw" style="background:#8a7bff"></i> Мойка после операции</span>
+      <span style="margin-left:auto;color:var(--dim)">Наведите на блок — подсказка с часами</span>
+    </div>
+    <div class="hint" style="margin-top:12px">
+      <b>Апстрим идёт параллельно:</b> серии BIO-A и BIO-B растут одновременно на своих линиях (US01–US06),
+      со сдвигом запуска из расписания. <b>Даунстрим — последовательно:</b> обе серии проходят DS01 → DS02 → DS03 → DS04
+      на общих установках CHR1, CHR2, VF, UFDF одной за другой; после каждой операции показана мойка.
+    </div>
+  </div>
+</div>
+
 <!-- Sim -->
 <div class="view" id="v-sim">
   <div class="card">
@@ -295,6 +327,8 @@ body.readonly .roNote{display:block}
       по правилу «первым пришёл — первым обслужен», сдвиг передаётся дальше по цепочке.
       Титр меняет только массу выпуска, не время.
       <b>На Гантте</b> серым контуром показана база S01 — по смещению видно, как сценарий изменил план.
+      <b>S04 — план 2027 года:</b> 29 серий (15 BIO-A + 14 BIO-B), расписание строится заново на 29 серий,
+      плитки симулятора сравнивают его с планом на то же число серий.
     </div>
     <div id="simOut" class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
   </div>
@@ -312,10 +346,10 @@ body.readonly .roNote{display:block}
 /* ================= ДОСТУП ================= */
 /* Уровни: что видит каждая роль. */
 const ROLES={
-  guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt"],ro:true},
+  guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt","flow"],ro:true},
   viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi"],ro:true},
-  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt"],ro:false},
-  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","sim"],ro:false}
+  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow"],ro:false},
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","sim"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -446,7 +480,7 @@ const OPS = [
   {id:"DS01",name:"Хроматография I",grp:"CHR1",proc:12,prep:4,clean:4,yield:.9,limit:12},
   {id:"DS02",name:"Хроматография II",grp:"CHR2",proc:10,prep:3,clean:4,yield:.92,limit:24},
   {id:"DS03",name:"Вирусная фильтрация",grp:"VF",proc:6,prep:2,clean:2,yield:.98,limit:24},
-  {id:"DS04",name:"Конц./диафильтр.",grp:"UFDF",proc:8,prep:3,clean:3,yield:.95,limit:24},
+  {id:"DS04",name:"Концентрирование/диафильтрация",grp:"UFDF",proc:8,prep:3,clean:3,yield:.95,limit:24},
 ];
 const RES = ["INC1-S1","INC1-S2","INC1-S3","INC1-S4","INC2-S1","INC2-S2","INC2-S3","INC2-S4","WAVE1","WAVE2","BR100-1","BR100-2","BR1000-1","BR1000-2","CHR1","CHR2","VF","UFDF"];
 
@@ -728,6 +762,7 @@ const S = [
 const OP_BY_ID = Object.fromEntries(OPS.map(o=>[o.id,o]));
 const OP_ORDER = Object.fromEntries(OPS.map((o,i)=>[o.id,i]));
 const BATCH_BY_ID = Object.fromEntries(BATCHES.map(b=>[b.id,b]));
+let activeBatches = BATCHES;
 
 /* ============ Служебные ============ */
 const HOUR = 3600*1000;
@@ -741,10 +776,11 @@ function fmtDate(h){const d=hourToDate(h);return d.toLocaleDateString("ru-RU",{d
 function batchRelease(bid){const b=BATCH_BY_ID[bid];return b?b.release:null}
 
 /* ============ Расчёт KPI из Лист3 ============ */
-function calcKPIs(rows){
+function calcKPIs(rows,batches){
+  const list=batches||activeBatches;
   const byBatch={};
   let incA=0,incB=0,total=0,completed=0,planDone=0,cycleSum=0,cycleN=0;
-  for(const b of BATCHES)byBatch[b.id]={b,start:null,end:null,perf:null};
+  for(const b of list)byBatch[b.id]={b,start:null,end:null,perf:null};
   for(const r of rows){
     const e=byBatch[r.batch];if(!e)continue;
     if(e.start==null||r.start<e.start)e.start=r.start;
@@ -796,7 +832,7 @@ function renderKpiTable(rows){
   // выпуск из DS04 out
   const outBy={};
   for(const r of rows){if(r.op==="DS04")outBy[r.batch]=r.out;}
-  for(const b of BATCHES){
+  for(const b of activeBatches){
     const out=outBy[b.id];
     const fin=rows.reduce((m,r)=>r.batch===b.id?(r.end>m?r.end:m):m,-1);
     const ok=fin!=-1&&fin<=b.due;
@@ -826,7 +862,7 @@ function renderEvents(events){
 function renderSchedule(rows){
   rows=rows||activeRows;
   const tb=document.getElementById("schedBody");tb.innerHTML="";
-  for(const b of BATCHES){
+  for(const b of activeBatches){
     const rws=rows.filter(r=>r.batch===b.id);
     let start=null,end=-1;
     for(const r of rws){if(start==null||r.start<start)start=r.start;if(r.end>end)end=r.end;}
@@ -992,6 +1028,125 @@ function drawGantt(t){
   }
 }
 
+/* ============ Поток серии: 10 этапов ============ */
+const STAGE_NO=Object.fromEntries(OPS.map((o,i)=>[o.id,i+1]));
+function flowPairs(){
+  const ids=[...new Set(activeRows.map(r=>r.batch))].sort();
+  const as=ids.filter(x=>x.charAt(0)==="A"), bs=ids.filter(x=>x.charAt(0)==="B");
+  return as.map((x,i)=>[x,bs[i]]).filter(p=>p[1]);
+}
+function renderFlow(){
+  const box=document.getElementById("flowChart");
+  if(!box)return;
+  const sel=document.getElementById("flowPair");
+  const pairs=flowPairs();
+  if(sel.options.length!==pairs.length){
+    const keep=sel.value;
+    sel.innerHTML=pairs.map(p=>`<option value="${p[0]}|${p[1]}">${p[0]} + ${p[1]}</option>`).join("");
+    if(keep&&pairs.some(p=>p[0]+"|"+p[1]===keep))sel.value=keep;
+  }
+  const pair=(sel.value||"").split("|");
+  const a=pair[0]||"A01", b=pair[1]||"B01";
+  document.getElementById("flowTag").textContent=a+" + "+b;
+
+  const A=activeRows.filter(r=>r.batch===a), B=activeRows.filter(r=>r.batch===b);
+  const isUS=r=>r.op.charAt(0)==="U";
+  const lanes=[
+    {t:a+" · BIO-A",s:"апстрим US01–US06",items:A.filter(isUS)},
+    {t:b+" · BIO-B",s:"апстрим US01–US06",items:B.filter(isUS)},
+    {t:"CHR1",s:"DS01 · хроматография I",items:[...A,...B].filter(r=>r.op==="DS01")},
+    {t:"CHR2",s:"DS02 · хроматография II",items:[...A,...B].filter(r=>r.op==="DS02")},
+    {t:"VF",s:"DS03 · вирусная фильтрация",items:[...A,...B].filter(r=>r.op==="DS03")},
+    {t:"UFDF",s:"DS04 · конц./диафильтр.",items:[...A,...B].filter(r=>r.op==="DS04")}
+  ];
+
+  const all=lanes.flatMap(l=>l.items);
+  const t0=Math.min(...all.map(r=>r.prepStart));
+  const t1=Math.max(...all.map(r=>r.end+((OP_BY_ID[r.op]||{}).clean||0)));
+  const span=Math.max(1,t1-t0);
+
+  const W=980,LW=152,PR=18,PT=36,laneH=48,gap=8;
+  const H=PT+lanes.length*(laneH+gap)+40;
+  const X=t=>LW+((t-t0)/span)*(W-LW-PR);
+  function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const n=x/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p;}
+  const step=Math.max(24,niceStep(span/9));
+
+  // сетка по времени
+  let grid="";
+  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){
+    const x=X(t).toFixed(1);
+    grid+=`<line x1="${x}" y1="${PT-10}" x2="${x}" y2="${H-30}" stroke="rgba(42,60,78,.45)"/>`;
+    grid+=`<text x="${x}" y="${PT-16}" text-anchor="middle" fill="#5f7385" font-size="10">${Math.round(t)}</text>`;
+  }
+  grid+=`<text x="${(LW+(W-LW-PR)/2).toFixed(1)}" y="${H-6}" text-anchor="middle" fill="#8fa3b5" font-size="10.5">часы от начала года</text>`;
+
+  // полосы-дорожки
+  let rows="";
+  lanes.forEach((lane,i)=>{
+    const y=PT+i*(laneH+gap);
+    rows+=`<rect x="0" y="${y-6}" width="${W}" height="${laneH+2}" fill="rgba(255,255,255,${i%2?0.018:0.035})"/>`;
+    rows+=`<text x="12" y="${y+laneH*0.42}" fill="#e8eef5" font-size="11.5" font-weight="600">${lane.t}</text>`;
+    rows+=`<text x="12" y="${y+laneH*0.42+14}" fill="#5f7385" font-size="9.5">${lane.s}</text>`;
+
+    const items=lane.items.slice().sort((p,q)=>p.start-q.start);
+    for(const r of items){
+      const prodColor=r.batch.charAt(0)==="A"?"#4cc2ff":"#ffb04c";
+      const clean=(OP_BY_ID[r.op]||{}).clean||0;
+      const x1=X(r.start),x2=X(r.end);
+      const w=Math.max(1.5,x2-x1);
+      const yTop=y+6,bh=laneH-14;
+      // подготовка
+      if(r.prepStart<r.start){
+        rows+=`<rect x="${X(r.prepStart).toFixed(1)}" y="${yTop}" width="${Math.max(1,x1-X(r.prepStart)).toFixed(1)}"
+          height="${bh}" fill="${prodColor}" opacity=".22"/>`;
+      }
+      // процесс
+      rows+=`<rect x="${x1.toFixed(1)}" y="${yTop}" width="${w.toFixed(1)}" height="${bh}"
+        fill="${prodColor}" rx="2" opacity=".92"><title>${r.batch} · ${r.op} — ${r.start}–${r.end} ч (${Math.round(r.end-r.start)} ч)</title></rect>`;
+      // мойка после операции
+      if(clean>0){
+        const cw=Math.max(1.5,X(r.end+clean)-x2);
+        rows+=`<rect x="${x2.toFixed(1)}" y="${yTop}" width="${cw.toFixed(1)}" height="${bh}"
+          fill="url(#wash)" rx="1"><title>Мойка после ${r.op}: ${clean} ч</title></rect>`;
+      }
+      // подпись этапа, если помещается
+      if(w>=34){
+        const label=(isUS(r)?"":r.batch.charAt(0)+"·")+r.op;
+        rows+=`<text x="${(x1+w/2).toFixed(1)}" y="${(yTop+bh/2+3.5).toFixed(1)}" text-anchor="middle"
+          fill="#0b1520" font-size="9.5" font-weight="700" pointer-events="none">${label}</text>`;
+      }else if(w>=12){
+        rows+=`<text x="${(x1+w/2).toFixed(1)}" y="${(yTop+bh/2+3.5).toFixed(1)}" text-anchor="middle"
+          fill="#0b1520" font-size="10" font-weight="700" pointer-events="none">${r.batch.charAt(0)}</text>`;
+      }
+      // номер этапа
+      if(w>=52){
+        rows+=`<text x="${(x1+4).toFixed(1)}" y="${(yTop+9.5).toFixed(1)}" fill="#0b1520" opacity=".55"
+          font-size="8" font-weight="700" pointer-events="none">${STAGE_NO[r.op]}</text>`;
+      }
+    }
+  });
+
+  // сводка по циклам
+  const upA=A.filter(isUS),dsA=A.filter(r=>!isUS(r));
+  const upB=B.filter(isUS),dsB=B.filter(r=>!isUS(r));
+  const spanOf=(rs,withClean)=>rs.length
+    ? Math.max(...rs.map(r=>r.end+(withClean?((OP_BY_ID[r.op]||{}).clean||0):0)))-Math.min(...rs.map(r=>r.start))
+    : 0;
+  document.getElementById("flowSummary").innerHTML=
+    `<span><b style="color:var(--a)">${a}</b> цикл ${Math.round(spanOf(A,true))} ч · апстрим ${spanOf(upA,false)} ч · даунстрим ${spanOf(dsA,true)} ч</span>`+
+    `<span><b style="color:var(--b)">${b}</b> цикл ${Math.round(spanOf(B,true))} ч · апстрим ${spanOf(upB,false)} ч · даунстрим ${spanOf(dsB,true)} ч</span>`;
+
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Поток двух серий: 10 этапов, параллельный апстрим и последовательный даунстрим">
+    <defs>
+      <pattern id="wash" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+        <rect width="7" height="7" fill="#8a7bff" opacity=".18"/>
+        <line x1="0" y1="0" x2="0" y2="7" stroke="#8a7bff" stroke-width="2.2" opacity=".75"/>
+      </pattern>
+    </defs>
+    ${grid}${rows}
+  </svg>`;
+}
+
 /* ============ Тайм-плеер ============ */
 let playing=false,timer=null,currentT=0;
 const tRange=document.getElementById("tRange"),tNow=document.getElementById("tNow"),tDate=document.getElementById("tDate"),playBtn=document.getElementById("playBtn");
@@ -1026,6 +1181,7 @@ document.querySelectorAll(".tab").forEach(t=>{
     document.getElementById("v-"+currentView).classList.add("active");
     if(currentView==="gantt")setTimeout(()=>drawGantt(currentT),30);
     if(currentView==="load")renderLoad();
+    if(currentView==="flow")renderFlow();
   });
 });
 
@@ -1044,22 +1200,35 @@ function applyTiter(rows, scale){
 /* Перестроить всё по активным параметрам и обновить весь дашборд. */
 function applyScenario(params, name){
   // Гость/наблюдатель не могут менять данные: отклоняем любые нестандартные параметры
-  if(readOnly&&(params.titr!==1||params.ds!==1||params.extraBR!==0))return;
+  if(readOnly&&(params.titr!==1||params.ds!==1||params.extraBR!==0||(params.batches&&params.batches!==24)))return;
   activeParams={...params, name};
-  // базовые строки S01
-  let rows=S.slice();
-  let events=EVENTS.slice();
-  // всё, что влияет на время, пересчитываем планировщиком
-  if(params.ds!==1||params.extraBR>0){
-    const res=reschedule(S,params);
-    rows=res.rows;
-    events=res.events;
+  const n=params.batches||24;
+  let rows,events;
+  if(n!==24){
+    // план на N серий: расписание строится заново
+    const gen=generatePlan(n,params);
+    rows=gen.rows;events=gen.events;activeBatches=gen.batches;
+  }else{
+    activeBatches=BATCHES;
+    rows=S.slice();
+    events=EVENTS.slice();
+    // всё, что влияет на время, пересчитываем планировщиком
+    if(params.ds!==1||params.extraBR>0){
+      const res=reschedule(S,params);
+      rows=res.rows;
+      events=res.events;
+    }
   }
   // масштаб титра -> масса на выходе DS04
   rows=applyTiter(rows, params.titr||1);
   activeRows=rows;
   activeEvents=events;
-  activeDelta=scenarioDelta(rows);
+  activeDelta=n===24?scenarioDelta(rows):(()=>{
+    const base=generatePlan(n,{ds:1,extraBR:0});
+    const baseEnd=Math.max(...base.rows.map(r=>r.end));
+    const scenEnd=Math.max(...rows.map(r=>r.end));
+    return {maxShift:0,changed:0,endShift:Math.round(scenEnd-baseEnd)};
+  })();
   lastCalc=calcKPIs(rows);
   loadMap=resourceLoad(rows);
   // перерисовать всё
@@ -1069,16 +1238,23 @@ function applyScenario(params, name){
   renderSchedule(rows);
   renderRoute();
   renderLoad();
+  renderFlow();
   drawGantt(currentT);
   document.getElementById("scenName").textContent=name;
+  updateBatchCounters();
   const gs=document.getElementById("ganttScen");
   if(gs)gs.textContent=name;
   const gd=document.getElementById("ganttDelta");
   if(gd){
-    gd.textContent=activeDelta.maxShift
-      ?`Δ к базе: до ${activeDelta.maxShift} ч · ${activeDelta.changed} оп.`
-      :"Δ к базе: 0";
-    gd.className="tag"+(activeDelta.maxShift?" diff":"");
+    if(n!==24){
+      gd.textContent=`план ${n} ${pluralRu(n,["серия","серии","серий"])}`;
+      gd.className="tag diff";
+    }else{
+      gd.textContent=activeDelta.maxShift
+        ?`Δ к базе: до ${activeDelta.maxShift} ч · ${activeDelta.changed} оп.`
+        :"Δ к базе: 0";
+      gd.className="tag"+(activeDelta.maxShift?" diff":"");
+    }
   }
   const bl=document.getElementById("baseLegend");
   if(bl)bl.hidden=!activeDelta.maxShift;
@@ -1092,6 +1268,23 @@ function applyScenario(params, name){
     perc:lastCalc.planPerc,cycle:lastCalc.cycleAvg
   };
   drawSimOut([est]);
+}
+
+function pluralRu(n,forms){
+  const a=Math.abs(n)%100,b=a%10;
+  if(a>10&&a<20)return forms[2];
+  if(b>1&&b<5)return forms[1];
+  if(b===1)return forms[0];
+  return forms[2];
+}
+function updateBatchCounters(){
+  const n=activeBatches.length;
+  const chip=document.getElementById("chipBatches");
+  if(chip)chip.textContent=n;
+  const tot=document.getElementById("kBatchTot");
+  if(tot)tot.textContent="/ "+n;
+  const sub=document.getElementById("subBatches");
+  if(sub)sub.textContent=n+" "+pluralRu(n,["серия","серии","серий"]);
 }
 
 /* ============ Пересчёт расписания под сценарий ============
@@ -1191,6 +1384,82 @@ function scenarioDelta(rows){
   return {maxShift,changed,endShift:Math.round(scenEnd-baseEnd)};
 }
 
+/* ============ Генерация плана на N серий ============
+   Строит расписание с нуля: серии запускаются через равный интервал,
+   этапы идут цепочкой, установки выбираются по раннему освобождению. */
+const GROUPS={
+  INC:["INC1-S1","INC1-S2","INC1-S3","INC1-S4","INC2-S1","INC2-S2","INC2-S3","INC2-S4"],
+  WAVE:["WAVE1","WAVE2"],
+  BR100:["BR100-1","BR100-2"],
+  BR1000:["BR1000-1","BR1000-2"],
+  CHR1:["CHR1"],CHR2:["CHR2"],VF:["VF"],UFDF:["UFDF"]
+};
+/* Ёмкость колонн (кг белка за цикл): V = πr²h, нагрузка 20/100 мг/мл */
+const COLCAP={DS01:2.011,DS02:1.414};
+function generatePlan(n,params){
+  params=params||{};
+  const dsScale=params.ds||1, extra=params.extraBR||0;
+  const events=EVENTS.slice();
+  const blocks={};
+  for(const ev of events)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
+  if(extra>0){
+    const st=4300;
+    events.push({id:"E-SIM",st,en:st+extra,res:"BR1000-1",type:"Авария (симуляция)"});
+    (blocks["BR1000-1"]=blocks["BR1000-1"]||[]).push([st,st+extra]);
+  }
+
+  const interval=Math.max(240,Math.floor((8760-700)/Math.max(1,n-1)));
+  const batches=[];
+  let a=0,b=0;
+  for(let i=0;i<n;i++){
+    const prod=i%2===0?"A":"B";
+    const num=prod==="A"?++a:++b;
+    const id=prod+String(num).padStart(2,"0");
+    const release=Math.round(i*interval);
+    batches.push({id,prod:"BIO-"+prod,release,due:release+700,
+      titer:prod==="A"?avgTiter.A:avgTiter.B});
+  }
+
+  const free={},rows=[];
+  for(const batch of batches){
+    let ready=batch.release,mass=batch.titer;
+    for(const op of OPS){
+      const cap=COLCAP[op.id];
+      const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
+      const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
+      const units=GROUPS[op.grp];
+      let unit=units[0],best=Infinity;
+      for(const u of units){const f=free[u]||0;if(f<best){best=f;unit=u;}}
+      let start=Math.max(ready,best);
+      for(const bl of (blocks[unit]||[])){
+        if(start<bl[1]&&start+dur+op.clean>bl[0])start=bl[1];
+      }
+      const prepStart=Math.max(0,start-op.prep);
+      const end=start+dur;
+      free[unit]=end+op.clean;
+      mass*=op.yield;
+      rows.push({batch:batch.id,op:op.id,res:unit,ready,prepStart,start,end,
+        release:end,process:dur,wait:Math.max(0,Math.round(start-ready)),cycles,
+        in:null,out:op.id==="DS04"?mass:null});
+      ready=end;
+    }
+  }
+  return {batches,rows,events};
+}
+
+/* Базовый расчёт для сравнения «к плану» при разном числе серий */
+const baseCalcCache={};
+function baseCalcFor(n){
+  if(!baseCalcCache[n]){
+    if(n===BATCHES.length)baseCalcCache[n]=calcKPIs(S,BATCHES);
+    else{
+      const g=generatePlan(n,{ds:1,extraBR:0});
+      baseCalcCache[n]=calcKPIs(g.rows,g.batches);
+    }
+  }
+  return baseCalcCache[n];
+}
+
 /* Пользовательские слайдеры: переприменяют активный сценарий с текущими параметрами */
 function readParamsFromUI(){
   return {titr:+document.getElementById("titrScale").value,
@@ -1211,28 +1480,34 @@ function renderSim(){
 
 function drawSimOut(list){
   const box=document.getElementById("simOut");
+  const planN=activeBatches.length;
+  const base=baseCalcFor(planN);
+  const cmp=base&&base.total?((list[0].total/base.total)*100-100):0;
   box.innerHTML=`<div class="kpi"><div class="lbl">Параметры</div><div class="val" style="font-size:13px">${list[0].note}</div></div>
+    <div class="kpi"><div class="lbl">Серий в плане</div><div class="val">${planN} <small>шт</small></div></div>
+    <div class="kpi"><div class="lbl">Завершено</div><div class="val">${lastCalc.completed} <small>/ ${planN}</small></div></div>
     <div class="kpi"><div class="lbl">Выпуск A</div><div class="val">${fmt(list[0].incA)} <small>кг</small></div></div>
     <div class="kpi"><div class="lbl">Выпуск B</div><div class="val">${fmt(list[0].incB)} <small>кг</small></div></div>
-    <div class="kpi"><div class="lbl">Итого</div><div class="val">${fmt(list[0].total)} <small>кг</small></div></div>
-    <div class="kpi"><div class="lbl">К план-факт</div><div class="val">${list[0].total?((list[0].total/(calcKPIs(S).total||1)*100-100)).toFixed(1)+'%':'-'}</div></div>
+    <div class="kpi"><div class="lbl">Итого АФС</div><div class="val">${fmt(list[0].total)} <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">К плану ${planN}</div><div class="val">${list[0].total?(cmp>0?'+':'')+cmp.toFixed(1)+'%':'-'}</div></div>
     <div class="kpi"><div class="lbl">Сдвиг финиша</div><div class="val">${activeDelta.endShift>0?'+':''}${activeDelta.endShift} <small>ч</small></div></div>`;
 }
 
 ["titrScale","dsLen","failBR"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderSim);
 });
+document.getElementById("flowPair").addEventListener("change",renderFlow);
 document.querySelectorAll(".scen button").forEach(b=>{
   b.addEventListener("click",()=>{
     if(readOnly)return;
     const m=b.dataset.scen;
     const names={s01:"S01 · факт",s02:"S02 · улучшение",s03:"S03 · прогноз",s04:"S04 · оптим.",s05:"S05 · стресс"};
     const presets={
-      s01:{titr:1.00,ds:1.00,extraBR:0},
-      s02:{titr:1.12,ds:0.90,extraBR:0},
-      s03:{titr:1.00,ds:1.05,extraBR:24},
-      s04:{titr:1.08,ds:0.85,extraBR:0},
-      s05:{titr:0.85,ds:1.20,extraBR:48}
+      s01:{titr:1.00,ds:1.00,extraBR:0,batches:24},
+      s02:{titr:1.12,ds:0.90,extraBR:0,batches:24},
+      s03:{titr:1.00,ds:1.05,extraBR:24,batches:24},
+      s04:{titr:1.08,ds:0.85,extraBR:0,batches:29},
+      s05:{titr:0.85,ds:1.20,extraBR:48,batches:24}
     };
     const p=presets[m];
     document.getElementById("titrScale").value=p.titr;
