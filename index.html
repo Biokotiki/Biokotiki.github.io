@@ -504,11 +504,11 @@ body.readonly .roNote{display:block}
 <!-- Admin -->
 <div class="view" id="v-admin">
   <div class="card">
-    <h2>Администрирование <span class="tag">только администратор</span></h2>
+    <h2>Администрирование <span class="tag">только администратор</span> <span class="tag" id="admBackend">канал: …</span></h2>
     <div class="hint">
-      <b>Что видно:</b> открытые вкладки этого сайта в текущем браузере (статус обновляется каждые 10 с)
-      и журнал действий на этом устройстве. Сайт статический, без сервера, поэтому пользователей
-      на других компьютерах он не видит — для этого нужен сервер (Firebase/Supabase).
+      <b>Что видно:</b> все пользователи, которые открыли сайт с включённым каналом, их роль и текущий экран —
+      в реальном времени через публичный канал ntfy.sh. Журнал действий общий. Если канал недоступен,
+      панель работает в локальном режиме (только этот браузер).
     </div>
     <div class="kpis" style="margin-top:12px">
       <div class="kpi"><div class="lbl">Сейчас на сайте</div><div class="val"><span id="admOnline">–</span></div></div>
@@ -559,6 +559,19 @@ body.readonly .roNote{display:block}
     </div>
     <div class="usercode" id="admUserCode" hidden></div>
   </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Полномочия ролей <span class="tag">матрица доступа</span></h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Полномочие</th><th class="num">Гость</th><th class="num">Наблюдатель</th>
+        <th class="num">Аналитик</th><th class="num">Администратор</th></tr></thead>
+      <tbody id="admPermsBody"></tbody>
+    </table></div>
+    <div class="metricnote">
+      Полномочия заданы в коде (<b>ROLE_PERMS</b>) и применяются к интерфейсу: вкладки, сценарии,
+      журнал, управление учётками. Изменение матрицы — правка кода и публикация.
+    </div>
+  </div>
 </div>
 
 <footer>
@@ -587,6 +600,21 @@ const USERS=[
 ];
 const SESSION_KEY="dd.session", SESSION_TTL=8*3600*1000;
 let allowedViews=[], readOnly=false, currentUser=null, currentRole=null;
+
+/* Полномочия ролей: что разрешено. Применяются к интерфейсу. */
+const PERM_LABELS={
+  view_kpi:"Сводка", view_schedule:"Расписание", view_load:"Загрузка", view_gantt:"Гантт",
+  view_flow:"Поток серии", view_live:"Рост культуры", view_protein:"Белки",
+  view_sim:"Симулятор", edit_scenario:"Менять сценарии", view_admin:"Админ-панель",
+  view_audit:"Журнал действий", manage_users:"Управление учётками"
+};
+const ROLE_PERMS={
+  guest:["view_kpi","view_schedule","view_load","view_gantt","view_flow","view_protein"],
+  viewer:["view_kpi","view_protein"],
+  analyst:["view_kpi","view_schedule","view_load","view_gantt","view_flow","view_live","view_protein","edit_scenario"],
+  admin:["view_kpi","view_schedule","view_load","view_gantt","view_flow","view_live","view_protein","view_sim","edit_scenario","view_admin","view_audit","manage_users"]
+};
+function can(perm){return (ROLE_PERMS[currentRole]||[]).includes(perm);}
 
 async function sha256Hex(str){
   const data=new TextEncoder().encode(str);
@@ -625,7 +653,7 @@ function applyRole(session){
   const role=ROLES[session.r];
   currentUser=session.u; currentRole=session.r;
   allowedViews=role.views.slice();
-  readOnly=!!role.ro;
+  readOnly=!can("edit_scenario");
   document.body.classList.toggle("readonly",readOnly);
   if(readOnly)disableEditing();
   document.getElementById("whoUser").textContent=session.u;
@@ -647,6 +675,7 @@ function unlock(session){
   renderLoad();
   touchSession();
   logAction("вход", ROLES[session.r]?ROLES[session.r].name:session.r);
+  if(can("view_admin"))ntConnect();
   if(currentView==="gantt")setTimeout(()=>drawGantt(currentT),30);
 }
 function lock(){
@@ -718,7 +747,18 @@ function loadLocalUsers(){
   try{const a=JSON.parse(localStorage.getItem(LOCAL_USERS_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return[];}
 }
 function saveLocalUsers(a){localStorage.setItem(LOCAL_USERS_KEY,JSON.stringify(a));}
-function allUsers(){return USERS.concat(loadLocalUsers());}
+const SHARED_USERS_KEY="dd.sharedUsers";
+function loadSharedUsers(){
+  try{const a=JSON.parse(localStorage.getItem(SHARED_USERS_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return[];}
+}
+function saveSharedUsers(a){localStorage.setItem(SHARED_USERS_KEY,JSON.stringify(a));}
+function allUsers(){
+  const map=new Map();
+  USERS.concat(loadLocalUsers(),loadSharedUsers()).forEach(x=>{
+    if(x&&x.u&&!map.has(x.u))map.set(x.u,x);
+  });
+  return [...map.values()];
+}
 function readSessions(){
   try{const m=JSON.parse(localStorage.getItem(SESSIONS_KEY)||"{}");return m&&typeof m==="object"?m:{};}catch(e){return{};}
 }
@@ -731,6 +771,7 @@ function logAction(type,detail){
   const list=readActions();
   list.unshift({t:Date.now(),u:currentUser,r:currentRole,type,detail:detail||""});
   localStorage.setItem(ACTIONS_KEY,JSON.stringify(list.slice(0,300)));
+  ntSend({k:"a",u:currentUser,r:currentRole,type,detail:detail||"",ts:Date.now()});
   if(currentView==="admin")renderAdmin();
 }
 function touchSession(){
@@ -740,9 +781,62 @@ function touchSession(){
   const now=Date.now();
   for(const k in m){if(!m[k]||now-(m[k].seen||0)>120000)delete m[k];}
   writeSessions(m);
+  ntSend({k:"p",u:currentUser,r:currentRole,view:currentView,sid:SID,ts:now});
 }
 function removeSession(){
   const m=readSessions();delete m[SID];writeSessions(m);
+  ntSend({k:"bye",sid:SID});
+}
+const NT_TOPIC="biokotiki-dd-3a9e5c7b1d8f4a62";
+const NT={es:null,connected:false,sessions:new Map(),actions:[],seen:new Set()};
+async function ntSend(obj){
+  if(!NT_TOPIC)return;
+  try{
+    await fetch("https://ntfy.sh/"+NT_TOPIC,{method:"POST",body:JSON.stringify(obj),
+      headers:{"Content-Type":"text/plain"}});
+  }catch(e){/* канал недоступен — остаёмся в локальном режиме */}
+}
+function ntConnect(){
+  if(!can("view_admin")||NT.es)return;
+  try{
+    const es=new EventSource("https://ntfy.sh/"+NT_TOPIC+"/sse?since=1h");
+    NT.es=es;
+    es.onopen=()=>{NT.connected=true;renderAdmin();};
+    es.onerror=()=>{NT.connected=false;};
+    es.onmessage=ev=>{
+      let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+      if(m.event&&m.event!=="message")return;
+      let d;try{d=JSON.parse(m.message);}catch(e){return;}
+      handleNet(d);
+    };
+  }catch(e){}
+}
+function handleNet(d){
+  if(!d||!d.k)return;
+  const now=Date.now();
+  if(d.k==="p"){
+    if(!d.sid)return;
+    NT.sessions.set(d.sid,{u:d.u,r:d.r,view:d.view,seen:now});
+    for(const [k,v] of NT.sessions){if(now-(v.seen||0)>120000)NT.sessions.delete(k);}
+    if(currentView==="admin")renderAdmin();
+  }else if(d.k==="a"){
+    const key=(d.ts||now)+"|"+d.u+"|"+d.type+"|"+(d.detail||"");
+    if(!NT.seen.has(key)){
+      NT.seen.add(key);
+      NT.actions.unshift({t:d.ts||now,u:d.u,r:d.r,type:d.type,detail:d.detail||""});
+      NT.actions=NT.actions.slice(0,300);
+    }
+    if(currentView==="admin")renderAdmin();
+  }else if(d.k==="bye"){
+    NT.sessions.delete(d.sid);
+    if(currentView==="admin")renderAdmin();
+  }else if(d.k==="u"){
+    if(d.u&&d.h){
+      const list=loadSharedUsers().filter(x=>x.u!==d.u);
+      list.push({u:d.u,s:d.s,h:d.h,r:d.r});
+      saveSharedUsers(list);
+    }
+  }
 }
 const VIEW_NAMES={kpi:"Сводка",schedule:"Расписание",load:"Загрузка",gantt:"Гантт",
   flow:"Поток серии",live:"Рост культуры",protein:"Белки",sim:"Симулятор",admin:"Админ"};
@@ -755,19 +849,33 @@ function renderAdmin(){
   if(!onlineBody)return;
   const now=Date.now();
   const m=readSessions();
-  const online=Object.entries(m).filter(([,s])=>s&&now-(s.seen||0)<=ONLINE_MS)
-    .sort((a,b)=>(b[1].seen||0)-(a[1].seen||0));
+  const merged=new Map();
+  Object.entries(m).forEach(([id,s])=>{if(s)merged.set(id,{...s,id});});
+  NT.sessions.forEach((s,id)=>merged.set(id,{...s,id}));
+  const online=[...merged.values()].filter(s=>now-(s.seen||0)<=ONLINE_MS)
+    .sort((a,b)=>(b.seen||0)-(a.seen||0));
   document.getElementById("admOnline").textContent=online.length;
-  onlineBody.innerHTML=online.length?online.map(([id,s])=>{
+  const backend=document.getElementById("admBackend");
+  if(backend){
+    backend.textContent=NT.connected?"канал: онлайн (ntfy.sh)":"канал: локальный режим";
+    backend.className="tag"+(NT.connected?"":" diff");
+  }
+  onlineBody.innerHTML=online.length?online.map(s=>{
     const role=ROLES[s.r];
     const age=Math.max(0,Math.round((now-(s.seen||now))/1000));
-    return `<tr><td><span class="online"></span><b>${escHtml(s.u)}</b>${id===SID?' <span class="tag">это вы</span>':""}</td>
+    const mine=s.id===SID;
+    return `<tr><td><span class="online"></span><b>${escHtml(s.u)}</b>${mine?' <span class="tag">это вы</span>':""}</td>
       <td><span class="pill ${role?role.cls:""}">${escHtml(role?role.name:s.r)}</span></td>
       <td>${escHtml(VIEW_NAMES[s.view]||s.view||"—")}</td>
       <td class="num">${age} с</td></tr>`;
   }).join(""):`<tr><td colspan="4" style="color:var(--dim)">Нет активных сессий</td></tr>`;
 
-  const acts=readActions();
+  const localActs=readActions();
+  const seen=new Set();
+  const acts=localActs.concat(NT.actions).filter(a=>{
+    const key=a.t+"|"+a.u+"|"+a.type+"|"+(a.detail||"");
+    if(seen.has(key))return false;seen.add(key);return true;
+  }).sort((a,b)=>b.t-a.t);
   document.getElementById("admLogCount").textContent=acts.length;
   document.getElementById("admLogBody").innerHTML=acts.slice(0,100).map(a=>
     `<tr><td class="num">${fmtWhen(a.t)}</td><td><b>${escHtml(a.u)}</b></td>
@@ -781,9 +889,18 @@ function renderAdmin(){
     const builtin=USERS.some(y=>y.u===x.u);
     return `<tr><td><b>${escHtml(x.u)}</b></td>
       <td><span class="pill ${(ROLES[x.r]||{}).cls||""}">${escHtml((ROLES[x.r]||{}).name||x.r)}</span></td>
-      <td>${builtin?"встроенная":"локальная"}</td>
+      <td>${builtin?"встроенная":"общая"}</td>
       <td class="num">${builtin?"":`<button type="button" data-del="${escHtml(x.u)}">Удалить</button>`}</td></tr>`;
   }).join("");
+
+  const permsBody=document.getElementById("admPermsBody");
+  if(permsBody){
+    const roles=["guest","viewer","analyst","admin"];
+    permsBody.innerHTML=Object.keys(PERM_LABELS).map(p=>
+      `<tr><td>${escHtml(PERM_LABELS[p])}</td>`+
+      roles.map(r=>`<td class="num">${(ROLE_PERMS[r]||[]).includes(p)?"✓":"—"}</td>`).join("")+
+      `</tr>`).join("");
+  }
 }
 function makeSalt(){
   const a=new Uint8Array(4);crypto.getRandomValues(a);
@@ -804,6 +921,7 @@ async function addAdminUser(ev){
   const list=loadLocalUsers();
   list.push({u,s:salt,h,r});
   saveLocalUsers(list);
+  ntSend({k:"u",u,s:salt,h,r,ts:Date.now()});
   logAction("учётка","добавлена "+u+" ("+r+")");
   document.getElementById("admUserForm").reset();
   const code=document.getElementById("admUserCode");
@@ -1928,7 +2046,7 @@ document.querySelectorAll(".tab").forEach(t=>{
     if(currentView==="flow")renderFlow();
     if(currentView==="live")livePaint(true);
     if(currentView==="protein")renderProtein();
-    if(currentView==="admin")renderAdmin();
+    if(currentView==="admin"){ntConnect();renderAdmin();}
     touchSession();
     logAction("вкладка", t.textContent.trim());
   });
