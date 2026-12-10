@@ -101,12 +101,26 @@ body.locked{overflow:hidden}
 .gbox button:disabled{opacity:.65;cursor:default}
 .gerr{min-height:17px;color:var(--warn);font-size:12px;margin:-3px 0 9px}
 .gfoot{color:var(--dim);font-size:11px;text-align:center;margin-top:15px;line-height:1.5}
+.gsep{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:11px;margin:12px 0}
+.gsep::before,.gsep::after{content:"";flex:1;height:1px;background:var(--line)}
+#guestBtn{background:transparent;border-style:dashed;color:var(--muted);font-size:12.5px;padding:8px 12px}
+#guestBtn:hover{color:var(--ink);border-color:var(--a);border-style:solid}
 .lvl{font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;border:1px solid var(--line);background:var(--panel2)}
 .lvl.admin{color:#b3a8ff;border-color:rgba(138,123,255,.5)}
 .lvl.analyst{color:var(--a);border-color:rgba(76,194,255,.45)}
 .lvl.viewer{color:var(--ok);border-color:rgba(61,220,132,.45)}
+.lvl.guest{color:var(--prep);border-color:rgba(232,176,76,.45)}
 #whoChip[hidden],#logoutBtn[hidden]{display:none}
 #logoutBtn{margin-top:8px;padding:4px 12px;font-size:11px;vertical-align:top}
+/* Гость: только просмотр. Любые элементы управления блокируются. */
+body.readonly .editable,
+body.readonly #v-sim input,
+body.readonly #v-sim button,
+body.readonly #v-sim .scen button{opacity:.5;pointer-events:none}
+body.readonly .tab[data-v="sim"]{display:none!important}
+.roNote{display:none;margin:0 0 12px;padding:8px 12px;border-radius:8px;font-size:12.5px;color:var(--prep);
+  background:rgba(232,176,76,.1);border:1px solid rgba(232,176,76,.35)}
+body.readonly .roNote{display:block}
 </style>
 </head>
 <body class="locked">
@@ -115,13 +129,15 @@ body.locked{overflow:hidden}
   <form class="gbox" id="gateForm" novalidate>
     <div class="glyph">🧬</div>
     <h2>Цифровой двойник</h2>
-    <p class="gsub">Вход по учётной записи.<br>Набор разделов зависит от уровня доступа.</p>
+    <p class="gsub">Вход по учётной записи.<br>Без пароля можно войти гостем — только просмотр.</p>
     <label for="gUser">Логин</label>
     <input id="gUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <label for="gPass">Пароль</label>
     <input id="gPass" name="password" type="password" autocomplete="current-password" required>
     <div class="gerr" id="gErr" role="alert"></div>
     <button class="primary" id="gBtn" type="submit">Войти</button>
+    <div class="gsep">или</div>
+    <button type="button" id="guestBtn">Продолжить как гость — только просмотр</button>
     <div class="gfoot">Нет доступа — обратитесь к администратору сайта.<br>Учётные данные выдаются индивидуально.</div>
   </form>
 </div>
@@ -146,6 +162,8 @@ body.locked{overflow:hidden}
   Аварии известны заранее и блокируют ресурс, начатые операции не прерываются; превышение лимита ожидания фиксируется как отклонение.
   Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Симулятор.
 </div>
+
+<div class="roNote" id="roNote">👁 Гостевой доступ — только просмотр. Изменение параметров и симулятор недоступны.</div>
 
 <div class="tabs">
   <div class="tab active" data-v="kpi">Сводка</div>
@@ -285,9 +303,10 @@ body.locked{overflow:hidden}
 /* ================= ДОСТУП ================= */
 /* Уровни: что видит каждая роль. */
 const ROLES={
-  viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi"]},
-  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt"]},
-  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","sim"]}
+  guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt"],ro:true},
+  viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi"],ro:true},
+  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt"],ro:false},
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","sim"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -297,7 +316,7 @@ const USERS=[
   {u:"viewer", s:"28dc77a6",h:"2ecd12a48496976078c61438752d04d7dcac4548a0488cb2b2bed9f23c9256d5",r:"viewer"}
 ];
 const SESSION_KEY="dd.session", SESSION_TTL=8*3600*1000;
-let allowedViews=[];
+let allowedViews=[], readOnly=false;
 
 async function sha256Hex(str){
   const data=new TextEncoder().encode(str);
@@ -306,17 +325,38 @@ async function sha256Hex(str){
 }
 function readSession(){
   try{
-    const s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");
+    const raw=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY);
+    const s=JSON.parse(raw||"null");
     if(!s||!ROLES[s.r]||!s.u||!s.exp||Date.now()>s.exp)return null;
     return s;
   }catch(e){return null;}
 }
+/* Гость живёт только до закрытия вкладки (sessionStorage),
+   остальные — до истечения срока (localStorage). */
 function saveSession(u,r){
-  localStorage.setItem(SESSION_KEY,JSON.stringify({u,r,exp:Date.now()+SESSION_TTL}));
+  const s={u,r,exp:Date.now()+SESSION_TTL};
+  if(r==="guest")sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));
+  else localStorage.setItem(SESSION_KEY,JSON.stringify(s));
+  return s;
+}
+function clearSession(){
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+}
+/* Режим «только просмотр»: блокируем все элементы изменения данных. */
+function disableEditing(){
+  document.querySelectorAll("#v-sim input,#v-sim button,.scen button").forEach(el=>{
+    el.disabled=true;
+    el.setAttribute("aria-disabled","true");
+    el.setAttribute("tabindex","-1");
+  });
 }
 function applyRole(session){
   const role=ROLES[session.r];
   allowedViews=role.views.slice();
+  readOnly=!!role.ro;
+  document.body.classList.toggle("readonly",readOnly);
+  if(readOnly)disableEditing();
   document.getElementById("whoUser").textContent=session.u;
   const chip=document.getElementById("whoRole");
   chip.textContent=role.name;
@@ -339,6 +379,8 @@ function unlock(session){
 function lock(){
   document.getElementById("gate").hidden=false;
   document.body.classList.add("locked");
+  document.body.classList.remove("readonly");
+  readOnly=false;
   document.getElementById("whoChip").hidden=true;
   document.getElementById("logoutBtn").hidden=true;
   document.getElementById("gPass").value="";
@@ -362,8 +404,7 @@ async function doLogin(ev){
     if(user)ok=(await sha256Hex(user.s+":"+pass))===user.h;
     else await sha256Hex("no-user:"+pass); // одинаковое время ответа
     if(!ok)throw new Error("bad");
-    saveSession(user.u,user.r);
-    unlock({u:user.u,r:user.r,exp:Date.now()+SESSION_TTL});
+    unlock(saveSession(user.u,user.r));
   }catch(e){
     err.textContent="Неверный логин или пароль.";
     pEl.select();
@@ -371,10 +412,14 @@ async function doLogin(ev){
     btn.disabled=false;btn.textContent="Войти";
   }
 }
+function enterGuest(){
+  unlock(saveSession("гость","guest"));
+}
 function bootAuth(){
   document.getElementById("gateForm").addEventListener("submit",doLogin);
+  document.getElementById("guestBtn").addEventListener("click",enterGuest);
   document.getElementById("logoutBtn").addEventListener("click",()=>{
-    localStorage.removeItem(SESSION_KEY);
+    clearSession();
     location.reload();
   });
   const s=readSession();
@@ -967,6 +1012,8 @@ function applyTiter(rows, scale){
 
 /* Перестроить всё по активным параметрам и обновить весь дашборд. */
 function applyScenario(params, name){
+  // Гость/наблюдатель не могут менять данные: отклоняем любые нестандартные параметры
+  if(readOnly&&(params.titr!==1||params.ds!==1||params.extraBR!==0))return;
   activeParams={...params, name};
   // базовые строки S01
   let rows=S.slice();
@@ -1046,6 +1093,7 @@ function syncUI(params){
   document.getElementById("failOut").textContent="+"+params.extraBR+" ч";
 }
 function renderSim(){
+  if(readOnly)return; // режим «только просмотр» — параметры не меняются
   const p=readParamsFromUI();
   syncUI(p);
   applyScenario(p,"Пользовательские параметры");
@@ -1065,6 +1113,7 @@ function drawSimOut(list){
 });
 document.querySelectorAll(".scen button").forEach(b=>{
   b.addEventListener("click",()=>{
+    if(readOnly)return;
     const m=b.dataset.scen;
     const names={s01:"S01 · факт",s02:"S02 · улучшение",s03:"S03 · прогноз",s04:"S04 · оптим.",s05:"S05 · стресс"};
     const presets={
