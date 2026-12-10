@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Рост клеток · кинетика культуры US06</title>
+<meta name="description" content="Расчёт роста клеточной культуры в биореакторе US06: начальная численность, фазы роста, отмирание, жизнеспособность. Учебная модель.">
+<meta name="theme-color" content="#0e141b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧫%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0e141b; --panel:#16222e; --panel2:#1c2b3a; --line:#2a3c4e;
+  --ink:#e8eef5; --muted:#8fa3b5; --dim:#5f7385;
+  --a:#4cc2ff; --b:#ffb04c; --warn:#ff5c5c; --ok:#3ddc84; --violet:#8a7bff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:14px;line-height:1.45}
+a{color:var(--a)}
+.wrap{max-width:1180px;margin:0 auto;padding:22px}
+header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
+h1{font-size:22px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--muted);font-size:13px}
+.chip{display:inline-block;font-size:11px;padding:3px 10px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);margin:8px 8px 0 0;color:var(--muted)}
+.chip b{color:var(--ink);font-weight:600}
+.chip.link{text-decoration:none;color:var(--a);border-color:rgba(76,194,255,.45)}
+.chip.link:hover{background:rgba(76,194,255,.12)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:620;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .val{font-size:23px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .val small{font-size:12px;color:var(--dim);font-weight:500}
+.kpi.peak .val{color:var(--b)}
+.kpi.grow .val{color:var(--ok)}
+.kpi.decl .val{color:var(--warn)}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--a)}
+button.on{background:rgba(76,194,255,.16);border-color:var(--a);color:var(--a);font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+.chartbox{width:100%;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{color:var(--muted);font-weight:600;text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid rgba(42,60,78,.5)}
+tbody tr:hover td{background:rgba(255,255,255,.02)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11px;font-weight:600}
+.pill.g{background:rgba(61,220,132,.15);color:var(--ok)}
+.pill.a{background:rgba(76,194,255,.16);color:var(--a)}
+.pill.w{background:rgba(255,92,92,.16);color:var(--warn)}
+.hint{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--a);border-radius:8px;padding:10px 12px;font-size:12.5px;color:var(--muted);margin-bottom:16px}
+.hint b{color:var(--ink)}
+footer{margin-top:24px;color:var(--dim);font-size:11.5px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:640px){.wrap{padding:14px}h1{font-size:19px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Рост клеток · кинетика культуры</h1>
+  <div class="sub">Биореактор US06 · асептический апстрим · модель роста по суткам культивирования</div>
+  <div>
+    <span class="chip">Начальная численность <b>0,1 млн/мл</b></span>
+    <span class="chip">Горизонт <b>12 суток</b></span>
+    <span class="chip">Жизнеспособность <b>95 %</b></span>
+    <a class="chip link" href="../index.html">← Назад к цифровому двойнику</a>
+    <span class="chip" id="whoChip" hidden>Вы: <b id="whoUser">—</b> · <span id="whoRole">—</span></span>
+  </div>
+</header>
+
+<div class="hint">
+  <b>Как считается.</b> Численность клеток задаётся в млн/мл на сутки 0 и далее пересчитывается по суткам:
+  рост ×2/сут (сутки 1–3), замедленный рост ×1,5/сут (4–10), отмирание ÷1,1/сут (11–12).
+  Жизнеспособная численность — 95 % от общей. Модель учебная, не фактические данные BIOCAD.
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="card">
+  <h2>Динамика численности <span class="tag">млн/мл по суткам</span></h2>
+  <div class="controls">
+    <button id="btnLin" class="on" type="button">Линейная шкала</button>
+    <button id="btnLog" type="button">Логарифмическая</button>
+  </div>
+  <div class="chartbox" id="chart"></div>
+  <div class="legend">
+    <span><i class="sw" style="background:rgba(76,194,255,.22)"></i> Рост ×2/сут</span>
+    <span><i class="sw" style="background:rgba(255,176,76,.22)"></i> Замедленный рост ×1,5/сут</span>
+    <span><i class="sw" style="background:rgba(255,92,92,.22)"></i> Отмирание ÷1,1/сут</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Расчёт по суткам <span class="tag" id="tblTag">13 точек</span></h2>
+  <div style="overflow:auto;max-height:520px">
+    <table>
+      <thead><tr>
+        <th>Сутки</th><th>Фаза</th><th class="num">Коэффициент</th>
+        <th class="num">Численность, млн/мл</th><th class="num">Жизнеспособные, млн/мл</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Исходные параметры <span class="tag">03_Параметры</span></h2>
+  <table>
+    <thead><tr><th>Параметр</th><th class="num">Значение</th><th>Ед.</th><th>Пояснение</th></tr></thead>
+    <tbody>
+      <tr><td>Начальная численность</td><td class="num">0,1</td><td>млн/мл</td><td>Сутки 0, US06</td></tr>
+      <tr><td>Рост 1–3</td><td class="num">2</td><td>множитель/сут</td><td>Умножать предыдущую численность</td></tr>
+      <tr><td>Замедленный рост 4–10</td><td class="num">1,5</td><td>множитель/сут</td><td>Умножать предыдущую численность</td></tr>
+      <tr><td>Отмирание 11–12</td><td class="num">1,1</td><td>делитель/сут</td><td>Делить предыдущую численность</td></tr>
+      <tr><td>Жизнеспособность</td><td class="num">95</td><td>%</td><td>Доля живых клеток</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>
+  Учебная модель роста клеточной культуры. Расчёт по суткам от посевной численности; числа округлены при отображении.
+  Не является фактическими данными BIOCAD.
+</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ===== Доступ: та же сессия, что и у цифрового двойника ===== */
+const SESSION_KEY="dd.session";
+const ROLES={guest:"Гость",viewer:"Наблюдатель",analyst:"Аналитик",admin:"Администратор"};
+function readSession(){
+  try{
+    const raw=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY);
+    const s=JSON.parse(raw||"null");
+    if(!s||!ROLES[s.r]||!s.exp||Date.now()>s.exp)return null;
+    return s;
+  }catch(e){return null;}
+}
+const session=readSession();
+if(!session){location.replace("../index.html");}
+else{
+  document.getElementById("whoUser").textContent=session.u;
+  document.getElementById("whoRole").textContent=ROLES[session.r];
+  document.getElementById("whoChip").hidden=false;
+}
+
+/* ===== Параметры кинетики (лист 03_Параметры) ===== */
+const P={
+  n0:0.1,              // млн/мл на сутки 0
+  phases:[
+    {from:1, to:3,  factor:2,     kind:"grow",    name:"Рост",              sign:"×"},
+    {from:4, to:10, factor:1.5,   kind:"slow",    name:"Замедленный рост",  sign:"×"},
+    {from:11,to:12, factor:1/1.1, kind:"decline", name:"Отмирание",         sign:"÷"}
+  ],
+  viability:0.95,
+  days:12
+};
+const COLORS={grow:"#4cc2ff", slow:"#ffb04c", decline:"#ff5c5c", inoc:"#8a7bff"};
+
+function buildSeries(){
+  const out=[{day:0,n:P.n0,viable:P.n0*P.viability,kind:"inoc",name:"Посев",factor:null}];
+  let n=P.n0;
+  for(let d=1;d<=P.days;d++){
+    const ph=P.phases.find(p=>d>=p.from&&d<=p.to);
+    n*=ph.factor;
+    out.push({day:d,n,viable:n*P.viability,kind:ph.kind,name:ph.name,factor:ph.factor,sign:ph.sign});
+  }
+  return out;
+}
+const DATA=buildSeries();
+const peak=DATA.reduce((m,d)=>d.n>m.n?d:m,DATA[0]);
+const last=DATA[DATA.length-1];
+
+/* ===== Форматирование ===== */
+const nf=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:3});
+const nf1=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:1});
+function f3(x){return x.toLocaleString("ru-RU",{maximumFractionDigits:3});}
+function f2(x){return x.toLocaleString("ru-RU",{maximumFractionDigits:2});}
+
+/* ===== KPI ===== */
+(function renderKpis(){
+  const growth=last.n/P.n0;
+  const doublings=Math.log2(growth);
+  const mu={grow:Math.log(2),slow:Math.log(1.5),decline:Math.log(1/1.1)};
+  const items=[
+    {cls:"grow",lbl:"Пик, сутки "+peak.day,v:f3(peak.n),u:"млн/мл"},
+    {cls:"decl",lbl:"Финиш, сутки 12",v:f3(last.n),u:"млн/мл"},
+    {cls:"",lbl:"Прирост",v:"×"+nf1.format(growth),u:"к посеву"},
+    {cls:"",lbl:"Удвоений",v:f2(doublings),u:"за цикл"},
+    {cls:"",lbl:"Жизнеспособные",v:f3(last.viable),u:"млн/мл"}
+  ];
+  document.getElementById("kpis").innerHTML=items.map(i=>
+    `<div class="kpi ${i.cls}"><div class="lbl">${i.lbl}</div><div class="val">${i.v} <small>${i.u}</small></div></div>`
+  ).join("");
+})();
+
+/* ===== Диаграмма (SVG) ===== */
+const W=760,H=380,ML=64,MR=18,MT=22,MB=46;
+let mode="lin";
+
+function yScale(max){
+  if(mode==="lin")return v=>H-MB-(v/max)*(H-MT-MB);
+  const lo=Math.log10(0.08),hi=Math.log10(max);
+  return v=>H-MB-((Math.log10(Math.max(v,0.08))-lo)/(hi-lo))*(H-MT-MB);
+}
+function chart(){
+  const peakN=peak.n;
+  const max=mode==="lin"?Math.ceil(peakN/2)*2:20;
+  const Y=yScale(max);
+  const X=d=>ML+(d/P.days)*(W-ML-MR);
+
+  // фон фаз
+  const bands=P.phases.map(ph=>{
+    const x1=X(ph.from-0.5),x2=X(Math.min(ph.to+0.5,P.days));
+    return `<rect x="${x1.toFixed(1)}" y="${MT}" width="${(x2-x1).toFixed(1)}" height="${H-MT-MB}"
+      fill="${COLORS[ph.kind]}" opacity=".07"/>`;
+  }).join("");
+
+  // сетка и подписи Y
+  let grid="",ticks=[];
+  if(mode==="lin"){
+    for(let v=0;v<=max;v+=max/7)ticks.push(v);
+  }else{
+    ticks=[0.1,0.2,0.5,1,2,5,10];
+  }
+  ticks.forEach(v=>{
+    const y=Y(v).toFixed(1);
+    grid+=`<line x1="${ML}" y1="${y}" x2="${W-MR}" y2="${y}" stroke="rgba(42,60,78,.5)" stroke-width="1"/>`;
+    grid+=`<text x="${ML-10}" y="${(+y+4).toFixed(1)}" text-anchor="end" fill="#5f7385" font-size="10">${f2(v)}</text>`;
+  });
+
+  // подписи X
+  let xlab="";
+  for(let d=0;d<=P.days;d++){
+    xlab+=`<text x="${X(d).toFixed(1)}" y="${H-MB+18}" text-anchor="middle" fill="#5f7385" font-size="10">${d}</text>`;
+  }
+  xlab+=`<text x="${(ML+(W-ML-MR)/2).toFixed(1)}" y="${H-6}" text-anchor="middle" fill="#8fa3b5" font-size="11">сутки культивирования</text>`;
+  xlab+=`<text x="14" y="${(MT+(H-MT-MB)/2).toFixed(1)}" text-anchor="middle" fill="#8fa3b5" font-size="11"
+    transform="rotate(-90 14 ${(MT+(H-MT-MB)/2).toFixed(1)})">млн/мл</text>`;
+
+  // линия и площадь
+  const pts=DATA.map(d=>[X(d.day),Y(d.n)]);
+  const line=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  const area=line+` L ${pts[pts.length-1][0].toFixed(1)} ${(H-MB)} L ${pts[0][0].toFixed(1)} ${H-MB} Z`;
+
+  // точки
+  let dots="";
+  DATA.forEach(d=>{
+    const [cx,cy]=[X(d.day),Y(d.n)];
+    dots+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="${COLORS[d.kind]||COLORS.inoc}"
+      stroke="#16222e" stroke-width="1.5"><title>Сутки ${d.day}: ${f3(d.n)} млн/мл</title></circle>`;
+  });
+
+  // подписи пика и финиша
+  const px=X(peak.day),py=Y(peak.n),lx=X(last.day),ly=Y(last.n);
+  const labels=`
+    <text x="${px.toFixed(1)}" y="${(py-12).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="11" font-weight="600">пик ${f3(peak.n)}</text>
+    <text x="${(lx-6).toFixed(1)}" y="${(ly+18).toFixed(1)}" text-anchor="end" fill="#ff5c5c" font-size="11" font-weight="600">финиш ${f3(last.n)}</text>`;
+
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Динамика численности клеток по суткам">
+    <defs>
+      <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4cc2ff" stop-opacity=".35"/>
+        <stop offset="100%" stop-color="#4cc2ff" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    ${bands}${grid}
+    <path d="${area}" fill="url(#fill)"/>
+    <path d="${line}" fill="none" stroke="#4cc2ff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}${labels}${xlab}
+  </svg>`;
+}
+function render(){document.getElementById("chart").innerHTML=chart();}
+document.getElementById("btnLin").addEventListener("click",()=>{
+  mode="lin";document.getElementById("btnLin").classList.add("on");document.getElementById("btnLog").classList.remove("on");render();
+});
+document.getElementById("btnLog").addEventListener("click",()=>{
+  mode="log";document.getElementById("btnLog").classList.add("on");document.getElementById("btnLin").classList.remove("on");render();
+});
+render();
+
+/* ===== Таблица по суткам ===== */
+(function table(){
+  const pill={grow:"a",slow:"a",decline:"w",inoc:"g"};
+  document.getElementById("tbody").innerHTML=DATA.map(d=>{
+    const factor=d.factor==null?"—":(d.sign==="÷"?"÷ "+f2(1/d.factor):"× "+f2(d.factor));
+    return `<tr>
+      <td><b>${d.day}</b></td>
+      <td><span class="pill ${pill[d.kind]}">${d.name}</span></td>
+      <td class="num">${factor}</td>
+      <td class="num"><b>${f3(d.n)}</b></td>
+      <td class="num">${f3(d.viable)}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("tblTag").textContent=DATA.length+" точек";
+})();
+</script>
+</body>
+</html>

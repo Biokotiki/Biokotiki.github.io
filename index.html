@@ -27,6 +27,8 @@ h1{font-size:22px;margin:0 0 4px;font-weight:650}
 .sub{color:var(--muted);font-size:13px}
 .chip{display:inline-block;font-size:11px;padding:3px 10px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);margin:8px 8px 0 0;color:var(--muted)}
 .chip b{font-weight:600}
+.chip.link{text-decoration:none;color:var(--a);border-color:rgba(76,194,255,.45)}
+.chip.link:hover{background:rgba(76,194,255,.12);border-color:var(--a)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
 .tab{padding:9px 18px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-size:14px;user-select:none}
 .tab.active{color:var(--ink);border-bottom-color:var(--a);font-weight:600}
@@ -154,6 +156,7 @@ body.readonly .roNote{display:block}
     <span class="chip">Горизонт <b>8760 ч</b></span>
     <span class="chip" id="whoChip" hidden>Вы: <b id="whoUser">—</b> · <span class="lvl" id="whoRole">—</span></span>
     <button id="logoutBtn" type="button" hidden>Выйти</button>
+    <a class="chip link" href="cell-growth/index.html">🧫 Рост клеток</a>
   </div>
 </header>
 
