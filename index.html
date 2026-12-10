@@ -331,10 +331,12 @@ body.readonly .roNote{display:block}
     <div class="liveStats" id="liveStats"></div>
     <div class="liveLanes" id="liveLanes"></div>
     <div class="hint" style="margin-top:12px">
-      <b>Как это работает.</b> Популяция стартует в US01 с 0,1 млн/мл и последовательно проходит US01 → US06;
-      в US06 (12 суток) видна кривая роста. Затем серия уходит в даунстрим DS01 → DS04 с мойкой после каждой операции
-      и мойкой блока после продукта. <b>Новую популяцию нельзя запустить, пока блок очистки занят</b> —
-      кнопка и журнал покажут, до какого часа даунстрим занят.
+      <b>План без простоя.</b> Популяция стартует в US01 с 0,1 млн/мл и проходит US01 → US06 (600 ч),
+      в US06 видны 12 суток роста. Следующая серия запускается <b>заранее</b> — ровно за 600 ч до того,
+      как освободится блок очистки, поэтому к началу DS продукт уже готов: DS01 → DS04 идут подряд,
+      без ожидания сырья, с мойкой после каждой операции и мойкой блока после продукта.
+      Если нажать старт слишком рано, симулятор откажет и подскажет расчётный час запуска.
+      <i>Учебный режим: число одновременных культур подбирается так, чтобы очистка не простаивала.</i>
     </div>
   </div>
   <div class="cards">
@@ -1227,8 +1229,17 @@ function cellConc(day){
   return 0.1*8*Math.pow(1.5,7)*Math.pow(1/1.1,d-10);
 }
 function fH(h){return Math.round(h)+" ч";}
-function liveCanStart(){return LIVE.downFree<=LIVE.t+1e-9;}
+/* План без простоя: следующая популяция должна закончить апстрим ровно к тому
+   моменту, когда освободится блок очистки. */
+const UP_TOTAL=LIVE_UP.reduce((s,o)=>s+o.proc,0);
+function livePlanLaunch(){return Math.max(0,LIVE.downFree-UP_TOTAL);}
+function liveCanStart(){return LIVE.batches.length===0||LIVE.t+0.5>=livePlanLaunch();}
 function liveCurrent(){
+  /* для графика роста показываем самую молодую культуру, которая сейчас в US06 */
+  for(let i=LIVE.batches.length-1;i>=0;i--){
+    const b=LIVE.batches[i];
+    if(LIVE.t>=b.us06.start&&LIVE.t<=b.us06.end)return b;
+  }
   let cur=null;
   for(const b of LIVE.batches)if(LIVE.t>=b.launch&&LIVE.t<=b.end)cur=b;
   return cur||LIVE.batches[LIVE.batches.length-1]||null;
@@ -1238,11 +1249,18 @@ function liveStageOf(b){
   for(const s of b.stages)if(LIVE.t>=s.start&&LIVE.t<s.end)return s;
   return LIVE.t>=b.end?b.stages[b.stages.length-1]:null;
 }
-function liveLaunch(){
+function liveLaunch(auto){
+  const plan=livePlanLaunch();
   if(!liveCanStart()){
-    LIVE.log.unshift(`⛔ ${fH(LIVE.t)} — старт невозможен: блок очистки занят до ${fH(LIVE.downFree)}`);
+    LIVE.log.unshift(`⏳ ${fH(LIVE.t)} — рано: продукт будет готов раньше, чем освободится очистка (план запуска — ${fH(plan)})`);
     livePaint(true);
     return false;
+  }
+  if(LIVE.batches.length){
+    const late=LIVE.t-plan;
+    LIVE.log.unshift(late>1
+      ?`▶ ${fH(LIVE.t)} — запуск ${auto?"(план)":"вручную"}, позже плана на ${Math.round(late)} ч: очистка ждала продукт`
+      :`▶ ${fH(LIVE.t)} — запуск ${auto?"(план)":"вручную"}: продукт поспеет ровно к освобождению очистки`);
   }
   LIVE.seq++;
   const prod=LIVE.seq%2===1?"A":"B";
@@ -1260,12 +1278,13 @@ function liveLaunch(){
     t+=dur+(op.clean||0);
     mass*=op.yield;
   }
+  const dsEnd=t;
   t+=PRODUCT_WASH;
-  const b={id,prod,launch:LIVE.t,stages,end:t,us06,mass,stage:-1};
+  const b={id,prod,launch:LIVE.t,stages,end:t,us06,mass,stage:-1,dsEnd};
   LIVE.batches.push(b);
   LIVE.downFree=t;
   LIVE.xMax=Math.max(2400,Math.ceil(t+200));
-  LIVE.log.unshift(`▶ ${fH(LIVE.t)} — запущена популяция ${id}: US01, 0,1 млн/мл`);
+  LIVE.log.unshift(`▶ ${fH(LIVE.t)} — популяция ${id} стартовала в US01: 0,1 млн/мл, апстрим ${UP_TOTAL} ч`);
   livePaint(true);
   return true;
 }
@@ -1275,7 +1294,20 @@ function liveReset(){
   livePaint(true);
 }
 function liveStep(dtMs){
-  LIVE.t=Math.min(LIVE.xMax,LIVE.t+dtMs/1000*LIVE.speed);
+  let dt=dtMs/1000*LIVE.speed, guard=0;
+  /* движемся точно до расчётного часа запуска, чтобы не было простоя */
+  while(dt>1e-9&&guard++<8){
+    const autoEl=document.getElementById("liveAuto");
+    const autoOn=autoEl&&autoEl.checked&&LIVE.batches.length>0&&LIVE.batches.length<LIVE.maxBatches;
+    const plan=autoOn?livePlanLaunch():Infinity;
+    if(LIVE.t<plan&&LIVE.t+dt>=plan){
+      dt-=(plan-LIVE.t);
+      LIVE.t=plan;
+      liveLaunch(true);
+      continue;
+    }
+    LIVE.t+=dt;dt=0;
+  }
   for(const b of LIVE.batches){
     let idx=-1;
     for(let i=0;i<b.stages.length;i++){const s=b.stages[i];if(LIVE.t>=s.start&&LIVE.t<s.end){idx=i;break;}}
@@ -1286,15 +1318,33 @@ function liveStep(dtMs){
     }
   }
   const auto=document.getElementById("liveAuto");
-  if(auto&&auto.checked&&LIVE.playing&&LIVE.batches.length>0&&LIVE.batches.length<LIVE.maxBatches&&liveCanStart())liveLaunch();
+  if(auto&&auto.checked&&LIVE.playing&&LIVE.batches.length>0&&LIVE.batches.length<LIVE.maxBatches
+     &&LIVE.t>=livePlanLaunch()-1e-9)liveLaunch(true);
   if(LIVE.t>=LIVE.xMax){LIVE.playing=false;LIVE.log.unshift(`⏹ ${fH(LIVE.t)} — горизонт симуляции достигнут`);}
 }
 
 /* ===== Отрисовка ===== */
 function liveLanesSvg(){
-  const W=980,LW=126,PR=16,PT=28,rowH=28,gap=4;
-  const rows=OPS;
-  const H=PT+rows.length*(rowH+gap)+26;
+  const W=980,LW=126,PR=16,PT=28,SUB=20,PAD=6;
+  /* раскладываем операции по слот-дорожкам внутри каждого этапа,
+     чтобы параллельные серии не перекрывались */
+  const lanes=OPS.map(op=>{
+    const blocks=[];
+    for(const b of LIVE.batches){
+      const st=b.stages.find(s=>s.op===op.id);
+      if(st)blocks.push({b,st});
+    }
+    blocks.sort((p,q)=>p.st.start-q.st.start);
+    const ends=[];
+    for(const bl of blocks){
+      let k=ends.findIndex(e=>e<=bl.st.start+1e-6);
+      if(k<0){k=ends.length;ends.push(0);}
+      ends[k]=bl.st.end;bl.slot=k;
+    }
+    return {op,blocks,slots:Math.max(1,ends.length)};
+  });
+  const heights=lanes.map(l=>l.slots*SUB+PAD);
+  const H=PT+heights.reduce((s,h)=>s+h,0)+26;
   const X=t=>LW+(Math.min(t,LIVE.xMax)/LIVE.xMax)*(W-LW-PR);
   let ticks="";
   const step=Math.max(100,Math.round(LIVE.xMax/8/50)*50);
@@ -1303,36 +1353,37 @@ function liveLanesSvg(){
     ticks+=`<line x1="${x}" y1="${PT-8}" x2="${x}" y2="${H-22}" stroke="rgba(42,60,78,.45)"/>`;
     ticks+=`<text x="${x}" y="${PT-14}" text-anchor="middle" fill="#5f7385" font-size="9.5">${Math.round(t)}</text>`;
   }
-  let body="";
-  rows.forEach((op,i)=>{
-    const y=PT+i*(rowH+gap);
-    body+=`<rect x="0" y="${y-4}" width="${W}" height="${rowH+2}" fill="rgba(255,255,255,${i%2?0.015:0.03})"/>`;
-    body+=`<text x="10" y="${y+rowH*0.62}" fill="#8fa3b5" font-size="10.5" font-weight="600">${op.id}</text>`;
-    body+=`<text x="44" y="${y+rowH*0.62}" fill="#5f7385" font-size="9">${op.name}</text>`;
-    for(const b of LIVE.batches){
-      const st=b.stages.find(s=>s.op===op.id);
-      if(!st)continue;
+  let body="",y=PT;
+  lanes.forEach((lane,i)=>{
+    const h=heights[i];
+    body+=`<rect x="0" y="${y-4}" width="${W}" height="${h}" fill="rgba(255,255,255,${i%2?0.015:0.03})"/>`;
+    body+=`<text x="10" y="${y+SUB*0.7}" fill="#8fa3b5" font-size="10.5" font-weight="600">${lane.op.id}</text>`;
+    body+=`<text x="44" y="${y+SUB*0.7}" fill="#5f7385" font-size="9">${lane.op.name}</text>`;
+    for(const bl of lane.blocks){
+      const {b,st}=bl;
       const color=b.prod==="A"?"#4cc2ff":"#ffb04c";
-      const x1=X(st.start),x2=X(st.end),w=Math.max(2,x2-x1);
+      const bx=X(st.start),bw=Math.max(2,X(st.end)-bx);
+      const by=y+bl.slot*SUB+2, bh=SUB-4;
       const active=LIVE.t>=st.start&&LIVE.t<st.end;
       const future=st.start>LIVE.t;
-      body+=`<rect x="${x1.toFixed(1)}" y="${y+5}" width="${w.toFixed(1)}" height="${rowH-10}" rx="2"
-        fill="${color}" opacity="${active?0.98:future?0.16:0.55}"><title>${b.id} · ${op.id}: ${Math.round(st.start)}–${Math.round(st.end)} ч</title></rect>`;
-      if(w>=30)body+=`<text x="${(x1+w/2).toFixed(1)}" y="${(y+rowH*0.62).toFixed(1)}" text-anchor="middle"
-        fill="#0b1520" font-size="9" font-weight="700" pointer-events="none" opacity="${future?0.5:1}">${b.id}</text>`;
-      const clean=(OP_BY_ID[op.id]||{}).clean||0;
-      if(!future&&op.id.indexOf("DS")===0){
+      body+=`<rect x="${bx.toFixed(1)}" y="${by}" width="${bw.toFixed(1)}" height="${bh}" rx="2"
+        fill="${color}" opacity="${active?0.98:future?0.16:0.6}"><title>${b.id} · ${lane.op.id}: ${Math.round(st.start)}–${Math.round(st.end)} ч</title></rect>`;
+      if(bw>=26)body+=`<text x="${(bx+bw/2).toFixed(1)}" y="${(by+bh*0.72).toFixed(1)}" text-anchor="middle"
+        fill="#0b1520" font-size="8.5" font-weight="700" pointer-events="none" opacity="${future?0.5:1}">${b.id}</text>`;
+      const clean=(OP_BY_ID[lane.op.id]||{}).clean||0;
+      if(!future&&lane.op.id.indexOf("DS")===0){
         if(clean>0){
-          body+=`<rect x="${x2.toFixed(1)}" y="${y+5}" width="${Math.max(1.5,X(st.end+clean)-x2).toFixed(1)}"
-            height="${rowH-10}" fill="url(#lwash)" rx="1"><title>Мойка после ${op.id}: ${clean} ч</title></rect>`;
+          body+=`<rect x="${(bx+bw).toFixed(1)}" y="${by}" width="${Math.max(1.5,X(st.end+clean)-X(st.end)).toFixed(1)}"
+            height="${bh}" fill="url(#lwash)" rx="1"><title>Мойка после ${lane.op.id}: ${clean} ч</title></rect>`;
         }
-        if(op.id==="DS04"){
+        if(lane.op.id==="DS04"){
           const ws=st.end+clean;
-          body+=`<rect x="${X(ws).toFixed(1)}" y="${y+5}" width="${Math.max(2,X(ws+PRODUCT_WASH)-X(ws)).toFixed(1)}"
-            height="${rowH-10}" fill="url(#lpw)" rx="1"><title>Мойка блока после продукта ${b.id}: ${PRODUCT_WASH} ч</title></rect>`;
+          body+=`<rect x="${X(ws).toFixed(1)}" y="${by}" width="${Math.max(2,X(ws+PRODUCT_WASH)-X(ws)).toFixed(1)}"
+            height="${bh}" fill="url(#lpw)" rx="1"><title>Мойка блока после продукта ${b.id}: ${PRODUCT_WASH} ч</title></rect>`;
         }
       }
     }
+    y+=h;
   });
   const mx=X(LIVE.t).toFixed(1);
   const marker=`<line x1="${mx}" y1="${PT-8}" x2="${mx}" y2="${H-22}" stroke="#ff5c5c" stroke-width="1.5"/>
@@ -1398,6 +1449,7 @@ function livePaint(force){
 
   document.getElementById("liveClock").textContent="t = "+Math.round(LIVE.t)+" ч";
   document.getElementById("livePhase").textContent=st?st.op:"ожидание запуска";
+  const planTxt=LIVE.batches.length>=LIVE.maxBatches?"линия заполнена":(LIVE.batches.length?fH(livePlanLaunch()):"сейчас");
   stats.innerHTML=[
     {l:"Серия",v:cur?cur.id:"—"},
     {l:"Этап",v:st?st.op:"—"},
@@ -1405,6 +1457,7 @@ function livePaint(force){
     {l:"Концентрация",v:conc.toFixed(2),c:"var(--a)"},
     {l:"Жизнеспособные",v:(conc*0.95).toFixed(2)},
     {l:"Всего клеток",v:Math.round(conc*1000).toLocaleString("ru-RU")+" млрд"},
+    {l:"След. запуск",v:planTxt,c:"var(--b)"},
     {l:"Даунстрим",v:busy?"занят до "+Math.round(LIVE.downFree)+" ч":"свободен",c:busy?"var(--warn)":"var(--ok)"}
   ].map(x=>`<div class="kpi"><div class="lbl">${x.l}</div><div class="val" style="font-size:16px${x.c?",color:"+x.c:""}">${x.v}</div></div>`).join("");
 
@@ -1418,7 +1471,13 @@ function livePaint(force){
 }
 
 document.getElementById("liveStart").addEventListener("click",()=>{
-  if(liveLaunch())LIVE.playing=true;
+  if(!LIVE.batches.length){
+    if(liveLaunch())LIVE.playing=true;
+  }else{
+    LIVE.playing=true;
+    LIVE.log.unshift(`▶ ${fH(LIVE.t)} — продолжаем по плану: следующая серия в ${fH(livePlanLaunch())}`);
+    livePaint(true);
+  }
 });
 document.getElementById("livePause").addEventListener("click",()=>{
   LIVE.playing=!LIVE.playing;
