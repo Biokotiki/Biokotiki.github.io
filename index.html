@@ -82,9 +82,50 @@ input[type=range]{accent-color:var(--a);flex:1;min-width:120px}
 .quick{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin:14px 0 6px}
 .hint{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--a);border-radius:8px;padding:10px 12px;font-size:12.5px;color:var(--muted)}
 footer{margin-top:26px;color:var(--dim);font-size:11.5px;border-top:1px solid var(--line);padding-top:12px}
+
+/* ===== Доступ ===== */
+body.locked{overflow:hidden}
+.gate{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(900px 520px at 50% -10%,#1b2c3d 0%,var(--bg) 62%)}
+.gate[hidden]{display:none}
+.gbox{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:26px 24px 22px;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+.gbox .glyph{font-size:30px;text-align:center;line-height:1}
+.gbox h2{margin:8px 0 6px;font-size:19px;text-align:center}
+.gbox .gsub{color:var(--muted);font-size:12.5px;text-align:center;margin:0 0 18px;line-height:1.45}
+.gbox label{display:block;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+.gbox input{width:100%;padding:9px 11px;margin-bottom:13px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:9px;color:var(--ink);font:inherit;font-size:13.5px}
+.gbox input:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px rgba(76,194,255,.15)}
+.gbox button{width:100%;margin-top:2px}
+.gbox button:disabled{opacity:.65;cursor:default}
+.gerr{min-height:17px;color:var(--warn);font-size:12px;margin:-3px 0 9px}
+.gfoot{color:var(--dim);font-size:11px;text-align:center;margin-top:15px;line-height:1.5}
+.lvl{font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;border:1px solid var(--line);background:var(--panel2)}
+.lvl.admin{color:#b3a8ff;border-color:rgba(138,123,255,.5)}
+.lvl.analyst{color:var(--a);border-color:rgba(76,194,255,.45)}
+.lvl.viewer{color:var(--ok);border-color:rgba(61,220,132,.45)}
+#whoChip[hidden],#logoutBtn[hidden]{display:none}
+#logoutBtn{margin-top:8px;padding:4px 12px;font-size:11px;vertical-align:top}
 </style>
 </head>
-<body>
+<body class="locked">
+
+<div class="gate" id="gate">
+  <form class="gbox" id="gateForm" novalidate>
+    <div class="glyph">🧬</div>
+    <h2>Цифровой двойник</h2>
+    <p class="gsub">Вход по учётной записи.<br>Набор разделов зависит от уровня доступа.</p>
+    <label for="gUser">Логин</label>
+    <input id="gUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label for="gPass">Пароль</label>
+    <input id="gPass" name="password" type="password" autocomplete="current-password" required>
+    <div class="gerr" id="gErr" role="alert"></div>
+    <button class="primary" id="gBtn" type="submit">Войти</button>
+    <div class="gfoot">Нет доступа — обратитесь к администратору сайта.<br>Учётные данные выдаются индивидуально.</div>
+  </form>
+</div>
+
 <div class="wrap">
 <header>
   <h1>Цифровой двойник производства BIOCAD · 2026</h1>
@@ -94,6 +135,8 @@ footer{margin-top:26px;color:var(--dim);font-size:11.5px;border-top:1px solid va
     <span class="chip">Ресурсов <b>18</b></span>
     <span class="chip">Серий <b>24</b></span>
     <span class="chip">Горизонт <b>8760 ч</b></span>
+    <span class="chip" id="whoChip" hidden>Вы: <b id="whoUser">—</b> · <span class="lvl" id="whoRole">—</span></span>
+    <button id="logoutBtn" type="button" hidden>Выйти</button>
   </div>
 </header>
 
@@ -238,6 +281,105 @@ footer{margin-top:26px;color:var(--dim);font-size:11.5px;border-top:1px solid va
 
 <script>
 "use strict";
+
+/* ================= ДОСТУП ================= */
+/* Уровни: что видит каждая роль. */
+const ROLES={
+  viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi"]},
+  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt"]},
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","sim"]}
+};
+/* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
+   Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
+const USERS=[
+  {u:"admin",  s:"244f8256",h:"f2101f5d691236526574b1a25093e119ac1aa8cc6ad3ed4821bbcd7edb79d921",r:"admin"},
+  {u:"analyst",s:"309661b9",h:"3fdfe928c4cd055f47850543daa2af5f5b0ac0e3f527ad787f86401e6ad6817f",r:"analyst"},
+  {u:"viewer", s:"28dc77a6",h:"2ecd12a48496976078c61438752d04d7dcac4548a0488cb2b2bed9f23c9256d5",r:"viewer"}
+];
+const SESSION_KEY="dd.session", SESSION_TTL=8*3600*1000;
+let allowedViews=[];
+
+async function sha256Hex(str){
+  const data=new TextEncoder().encode(str);
+  const digest=await crypto.subtle.digest("SHA-256",data);
+  return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function readSession(){
+  try{
+    const s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");
+    if(!s||!ROLES[s.r]||!s.u||!s.exp||Date.now()>s.exp)return null;
+    return s;
+  }catch(e){return null;}
+}
+function saveSession(u,r){
+  localStorage.setItem(SESSION_KEY,JSON.stringify({u,r,exp:Date.now()+SESSION_TTL}));
+}
+function applyRole(session){
+  const role=ROLES[session.r];
+  allowedViews=role.views.slice();
+  document.getElementById("whoUser").textContent=session.u;
+  const chip=document.getElementById("whoRole");
+  chip.textContent=role.name;
+  chip.className="lvl "+role.cls;
+  document.getElementById("whoChip").hidden=false;
+  document.getElementById("logoutBtn").hidden=false;
+  document.querySelectorAll(".tab").forEach(t=>{t.hidden=!allowedViews.includes(t.dataset.v);});
+  if(!allowedViews.includes(currentView)){
+    const first=document.querySelector(".tab:not([hidden])");
+    if(first)first.click();
+  }
+}
+function unlock(session){
+  applyRole(session);
+  document.getElementById("gate").hidden=true;
+  document.body.classList.remove("locked");
+  renderLoad();
+  if(currentView==="gantt")setTimeout(()=>drawGantt(currentT),30);
+}
+function lock(){
+  document.getElementById("gate").hidden=false;
+  document.body.classList.add("locked");
+  document.getElementById("whoChip").hidden=true;
+  document.getElementById("logoutBtn").hidden=true;
+  document.getElementById("gPass").value="";
+  document.getElementById("gErr").textContent="";
+}
+async function doLogin(ev){
+  ev.preventDefault();
+  const uEl=document.getElementById("gUser"),pEl=document.getElementById("gPass"),
+        err=document.getElementById("gErr"),btn=document.getElementById("gBtn");
+  const login=uEl.value.trim().toLowerCase(),pass=pEl.value;
+  err.textContent="";
+  if(!login||!pass){err.textContent="Введите логин и пароль.";return;}
+  if(!(window.crypto&&window.crypto.subtle)){
+    err.textContent="Браузер не поддерживает защищённый вход. Откройте сайт по https.";
+    return;
+  }
+  btn.disabled=true;btn.textContent="Проверяем…";
+  try{
+    const user=USERS.find(x=>x.u===login);
+    let ok=false;
+    if(user)ok=(await sha256Hex(user.s+":"+pass))===user.h;
+    else await sha256Hex("no-user:"+pass); // одинаковое время ответа
+    if(!ok)throw new Error("bad");
+    saveSession(user.u,user.r);
+    unlock({u:user.u,r:user.r,exp:Date.now()+SESSION_TTL});
+  }catch(e){
+    err.textContent="Неверный логин или пароль.";
+    pEl.select();
+  }finally{
+    btn.disabled=false;btn.textContent="Войти";
+  }
+}
+function bootAuth(){
+  document.getElementById("gateForm").addEventListener("submit",doLogin);
+  document.getElementById("logoutBtn").addEventListener("click",()=>{
+    localStorage.removeItem(SESSION_KEY);
+    location.reload();
+  });
+  const s=readSession();
+  if(s)unlock(s);else lock();
+}
 
 /* ================= ДАННЫЕ ================= */
 const OPS = [
@@ -800,6 +942,7 @@ tRange.addEventListener("input",e=>{clearInterval(timer);if(playing){playing=fal
 /* ============ Табы ============ */
 document.querySelectorAll(".tab").forEach(t=>{
   t.addEventListener("click",()=>{
+    if(!allowedViews.includes(t.dataset.v))return;
     document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
     document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
     t.classList.add("active");
@@ -947,6 +1090,7 @@ function init(){
 }
 window.addEventListener("resize",()=>{if(currentView==="gantt")drawGantt(currentT);});
 init();
+bootAuth();
 </script>
 </body>
 </html>
