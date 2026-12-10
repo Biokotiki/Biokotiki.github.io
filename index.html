@@ -1878,15 +1878,23 @@ function generatePlan(n,params){
       const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
       const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
       const units=GROUPS[op.grp];
-      let unit=units[0],best=Infinity;
-      for(const u of units){const f=free[u]||0;if(f<best){best=f;unit=u;}}
-      let start=Math.max(ready,best);
-      for(const bl of (blocks[unit]||[])){
-        if(start<bl[1]&&start+dur+op.clean>bl[0])start=bl[1];
+      const prep=op.prep||0, clean=op.clean||0;
+      let unit=units[0],bestS=Infinity;
+      for(const u of units){
+        /* подготовка занимает установку: она не может начаться раньше,
+           чем установка освободится после мойки предыдущей операции */
+        let s=Math.max(ready,(free[u]||0)+prep,prep);
+        for(let g=0;g<10;g++){
+          const hit=(blocks[u]||[]).find(bl=>s-prep<bl[1]&&s+dur+clean>bl[0]);
+          if(!hit)break;
+          s=hit[1]+prep;
+        }
+        if(s<bestS){bestS=s;unit=u;}
       }
-      const prepStart=Math.max(0,start-op.prep);
+      const start=bestS;
+      const prepStart=Math.max(0,start-prep);
       const end=start+dur;
-      free[unit]=end+op.clean;
+      free[unit]=end+clean;
       mass*=op.yield;
       rows.push({batch:batch.id,op:op.id,res:unit,ready,prepStart,start,end,
         release:end,process:dur,wait:Math.max(0,Math.round(start-ready)),cycles,
