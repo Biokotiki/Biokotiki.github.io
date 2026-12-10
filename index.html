@@ -131,6 +131,21 @@ body.readonly .roNote{display:block}
 .chartbox{width:100%;overflow:hidden}
 .chartbox svg{display:block;width:100%;height:auto}
 #flowSummary span{margin-right:12px}
+/* Живой симулятор роста */
+.liveStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.liveStats .kpi{padding:10px 12px}
+.liveStats .kpi .val{font-size:18px;margin-top:1px}
+.liveStats .kpi .lbl{font-size:10px}
+.liveLanes{width:100%;overflow:hidden}
+.liveLanes svg{display:block;width:100%;height:auto}
+.liveLog{max-height:210px;overflow:auto;font-size:12px;color:var(--muted);line-height:1.55}
+.liveLog div{border-bottom:1px dashed rgba(42,60,78,.45);padding:3px 0}
+.liveWarn{color:var(--warn)}
+.liveOk{color:var(--ok)}
+#liveSpeed{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  padding:6px 9px;font:inherit;font-size:12.5px}
+.checkline{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
+.checkline input{accent-color:var(--a)}
 </style>
 </head>
 <body class="locked">
@@ -171,7 +186,7 @@ body.readonly .roNote{display:block}
   <b>Цифровой двойник — модель-план производства.</b> Данные теоретические учебные, не фактические показатели BIOCAD.
   Серии обрабатываются по release_h, при равенстве — по batch_id; для каждого этапа берётся самое раннее начало при свободном ресурсе.
   Аварии известны заранее и блокируют ресурс, начатые операции не прерываются; превышение лимита ожидания фиксируется как отклонение.
-  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Поток серии → Симулятор.
+  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Поток серии → Рост культуры → Симулятор.
 </div>
 
 <div class="roNote" id="roNote">👁 Гостевой доступ — только просмотр. Изменение параметров и симулятор недоступны.</div>
@@ -182,6 +197,7 @@ body.readonly .roNote{display:block}
   <div class="tab" data-v="load">Загрузка</div>
   <div class="tab" data-v="gantt">Гантт / плеер</div>
   <div class="tab" data-v="flow">Поток серии</div>
+  <div class="tab" data-v="live">Рост культуры</div>
   <div class="tab" data-v="sim">Симулятор</div>
 </div>
 
@@ -284,12 +300,51 @@ body.readonly .roNote{display:block}
       <span><i class="sw" style="background:#4cc2ff"></i> BIO-A</span>
       <span><i class="sw" style="background:#ffb04c"></i> BIO-B</span>
       <span><i class="sw" style="background:#8a7bff"></i> Мойка после операции</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(45deg,#ff5c5c 0 2px,transparent 2px 5px)"></i> Мойка блока после продукта</span>
       <span style="margin-left:auto;color:var(--dim)">Наведите на блок — подсказка с часами</span>
     </div>
     <div class="hint" style="margin-top:12px">
       <b>Апстрим идёт параллельно:</b> серии BIO-A и BIO-B растут одновременно на своих линиях (US01–US06),
       со сдвигом запуска из расписания. <b>Даунстрим — последовательно:</b> обе серии проходят DS01 → DS02 → DS03 → DS04
       на общих установках CHR1, CHR2, VF, UFDF одной за другой; после каждой операции показана мойка.
+    </div>
+  </div>
+</div>
+
+<!-- Live: рост популяции и переходы по этапам -->
+<div class="view" id="v-live">
+  <div class="card">
+    <h2>Симулятор роста культуры <span class="tag" id="liveClock">t = 0 ч</span> <span class="tag" id="livePhase">ожидание запуска</span></h2>
+    <div class="controls">
+      <button id="liveStart" class="primary" type="button">▶ Запустить рост в US01</button>
+      <button id="livePause" type="button">⏸ Пауза</button>
+      <button id="liveReset" type="button">⟲ Сброс</button>
+      <label for="liveSpeed" style="color:var(--muted);font-size:12.5px">Скорость</label>
+      <select id="liveSpeed">
+        <option value="5">5 ч/с</option>
+        <option value="20" selected>20 ч/с</option>
+        <option value="60">60 ч/с</option>
+        <option value="240">240 ч/с</option>
+      </select>
+      <label class="checkline"><input type="checkbox" id="liveAuto" checked> автозапуск следующих серий</label>
+    </div>
+    <div class="liveStats" id="liveStats"></div>
+    <div class="liveLanes" id="liveLanes"></div>
+    <div class="hint" style="margin-top:12px">
+      <b>Как это работает.</b> Популяция стартует в US01 с 0,1 млн/мл и последовательно проходит US01 → US06;
+      в US06 (12 суток) видна кривая роста. Затем серия уходит в даунстрим DS01 → DS04 с мойкой после каждой операции
+      и мойкой блока после продукта. <b>Новую популяцию нельзя запустить, пока блок очистки занят</b> —
+      кнопка и журнал покажут, до какого часа даунстрим занят.
+    </div>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <h2>Рост клеток <span class="tag" id="growthTag">US06 · сутки 0</span></h2>
+      <div class="liveLanes" id="liveGrowth"></div>
+    </div>
+    <div class="card">
+      <h2>Журнал событий <span class="tag">старты · переходы · ожидания</span></h2>
+      <div class="liveLog" id="liveLog"></div>
     </div>
   </div>
 </div>
@@ -348,8 +403,8 @@ body.readonly .roNote{display:block}
 const ROLES={
   guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt","flow"],ro:true},
   viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi"],ro:true},
-  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow"],ro:false},
-  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","sim"],ro:false}
+  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow","live"],ro:false},
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","sim"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -761,6 +816,8 @@ const S = [
 
 const OP_BY_ID = Object.fromEntries(OPS.map(o=>[o.id,o]));
 const OP_ORDER = Object.fromEntries(OPS.map((o,i)=>[o.id,i]));
+/* Мойка блока очистки после каждого продукта (переход на следующую серию) */
+const PRODUCT_WASH = 6;
 const BATCH_BY_ID = Object.fromEntries(BATCHES.map(b=>[b.id,b]));
 let activeBatches = BATCHES;
 
@@ -1062,7 +1119,7 @@ function renderFlow(){
 
   const all=lanes.flatMap(l=>l.items);
   const t0=Math.min(...all.map(r=>r.prepStart));
-  const t1=Math.max(...all.map(r=>r.end+((OP_BY_ID[r.op]||{}).clean||0)));
+  const t1=Math.max(...all.map(r=>r.end+((OP_BY_ID[r.op]||{}).clean||0)+(r.op==="DS04"?PRODUCT_WASH:0)));
   const span=Math.max(1,t1-t0);
 
   const W=980,LW=152,PR=18,PT=36,laneH=48,gap=8;
@@ -1109,6 +1166,12 @@ function renderFlow(){
         rows+=`<rect x="${x2.toFixed(1)}" y="${yTop}" width="${cw.toFixed(1)}" height="${bh}"
           fill="url(#wash)" rx="1"><title>Мойка после ${r.op}: ${clean} ч</title></rect>`;
       }
+      // мойка блока очистки после продукта — перед следующей серией
+      if(r.op==="DS04"){
+        const wStart=r.end+clean, wx1=X(wStart), wx2=X(wStart+PRODUCT_WASH);
+        rows+=`<rect x="${wx1.toFixed(1)}" y="${yTop}" width="${Math.max(2,wx2-wx1).toFixed(1)}" height="${bh}"
+          fill="url(#washProduct)" rx="1"><title>Мойка блока после продукта ${r.batch}: ${PRODUCT_WASH} ч — обязательна перед следующей серией</title></rect>`;
+      }
       // подпись этапа, если помещается
       if(w>=34){
         const label=(isUS(r)?"":r.batch.charAt(0)+"·")+r.op;
@@ -1142,9 +1205,234 @@ function renderFlow(){
         <rect width="7" height="7" fill="#8a7bff" opacity=".18"/>
         <line x1="0" y1="0" x2="0" y2="7" stroke="#8a7bff" stroke-width="2.2" opacity=".75"/>
       </pattern>
+      <pattern id="washProduct" width="6" height="6" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" fill="#ff5c5c" opacity=".22"/>
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#ff5c5c" stroke-width="2.2" opacity=".85"/>
+      </pattern>
     </defs>
     ${grid}${rows}
   </svg>`;
+}
+
+/* ============ Живой симулятор роста культуры ============ */
+const LIVE={t:0,playing:false,speed:20,lastTs:0,lastPaint:-1e9,batches:[],log:[],downFree:0,seq:0,xMax:2400,maxBatches:6};
+const LIVE_UP=OPS.filter(o=>o.id.indexOf("US")===0);
+const LIVE_DS=OPS.filter(o=>o.id.indexOf("DS")===0);
+
+/* Концентрация, млн/мл, по возрасту культуры в сутках (0..12) */
+function cellConc(day){
+  const d=Math.max(0,Math.min(12,day));
+  if(d<=3)return 0.1*Math.pow(2,d);
+  if(d<=10)return 0.1*8*Math.pow(1.5,d-3);
+  return 0.1*8*Math.pow(1.5,7)*Math.pow(1/1.1,d-10);
+}
+function fH(h){return Math.round(h)+" ч";}
+function liveCanStart(){return LIVE.downFree<=LIVE.t+1e-9;}
+function liveCurrent(){
+  let cur=null;
+  for(const b of LIVE.batches)if(LIVE.t>=b.launch&&LIVE.t<=b.end)cur=b;
+  return cur||LIVE.batches[LIVE.batches.length-1]||null;
+}
+function liveStageOf(b){
+  if(!b)return null;
+  for(const s of b.stages)if(LIVE.t>=s.start&&LIVE.t<s.end)return s;
+  return LIVE.t>=b.end?b.stages[b.stages.length-1]:null;
+}
+function liveLaunch(){
+  if(!liveCanStart()){
+    LIVE.log.unshift(`⛔ ${fH(LIVE.t)} — старт невозможен: блок очистки занят до ${fH(LIVE.downFree)}`);
+    livePaint(true);
+    return false;
+  }
+  LIVE.seq++;
+  const prod=LIVE.seq%2===1?"A":"B";
+  const id=prod+String(Math.ceil(LIVE.seq/2)).padStart(2,"0");
+  let t=LIVE.t;
+  let mass=prod==="A"?avgTiter.A:avgTiter.B;
+  const stages=[];
+  for(const op of LIVE_UP){stages.push({op:op.id,start:t,end:t+op.proc});t+=op.proc;}
+  const us06=stages[stages.length-1];
+  for(const op of LIVE_DS){
+    const cap=COLCAP[op.id];
+    const cyc=cap?Math.max(1,Math.ceil(mass/cap)):1;
+    const dur=op.proc*cyc;
+    stages.push({op:op.id,start:t,end:t+dur,cycles:cyc});
+    t+=dur+(op.clean||0);
+    mass*=op.yield;
+  }
+  t+=PRODUCT_WASH;
+  const b={id,prod,launch:LIVE.t,stages,end:t,us06,mass,stage:-1};
+  LIVE.batches.push(b);
+  LIVE.downFree=t;
+  LIVE.xMax=Math.max(2400,Math.ceil(t+200));
+  LIVE.log.unshift(`▶ ${fH(LIVE.t)} — запущена популяция ${id}: US01, 0,1 млн/мл`);
+  livePaint(true);
+  return true;
+}
+function liveReset(){
+  LIVE.t=0;LIVE.playing=false;LIVE.batches=[];LIVE.log=[];LIVE.downFree=0;LIVE.seq=0;LIVE.xMax=2400;LIVE.lastPaint=-1e9;
+  LIVE.log.unshift("⟲ симуляция сброшена");
+  livePaint(true);
+}
+function liveStep(dtMs){
+  LIVE.t=Math.min(LIVE.xMax,LIVE.t+dtMs/1000*LIVE.speed);
+  for(const b of LIVE.batches){
+    let idx=-1;
+    for(let i=0;i<b.stages.length;i++){const s=b.stages[i];if(LIVE.t>=s.start&&LIVE.t<s.end){idx=i;break;}}
+    if(idx>=0&&idx!==b.stage){
+      b.stage=idx;
+      const s=b.stages[idx];
+      LIVE.log.unshift(`↻ ${fH(LIVE.t)} — ${b.id}: этап ${s.op}`);
+    }
+  }
+  const auto=document.getElementById("liveAuto");
+  if(auto&&auto.checked&&LIVE.playing&&LIVE.batches.length>0&&LIVE.batches.length<LIVE.maxBatches&&liveCanStart())liveLaunch();
+  if(LIVE.t>=LIVE.xMax){LIVE.playing=false;LIVE.log.unshift(`⏹ ${fH(LIVE.t)} — горизонт симуляции достигнут`);}
+}
+
+/* ===== Отрисовка ===== */
+function liveLanesSvg(){
+  const W=980,LW=126,PR=16,PT=28,rowH=28,gap=4;
+  const rows=OPS;
+  const H=PT+rows.length*(rowH+gap)+26;
+  const X=t=>LW+(Math.min(t,LIVE.xMax)/LIVE.xMax)*(W-LW-PR);
+  let ticks="";
+  const step=Math.max(100,Math.round(LIVE.xMax/8/50)*50);
+  for(let t=0;t<=LIVE.xMax;t+=step){
+    const x=X(t).toFixed(1);
+    ticks+=`<line x1="${x}" y1="${PT-8}" x2="${x}" y2="${H-22}" stroke="rgba(42,60,78,.45)"/>`;
+    ticks+=`<text x="${x}" y="${PT-14}" text-anchor="middle" fill="#5f7385" font-size="9.5">${Math.round(t)}</text>`;
+  }
+  let body="";
+  rows.forEach((op,i)=>{
+    const y=PT+i*(rowH+gap);
+    body+=`<rect x="0" y="${y-4}" width="${W}" height="${rowH+2}" fill="rgba(255,255,255,${i%2?0.015:0.03})"/>`;
+    body+=`<text x="10" y="${y+rowH*0.62}" fill="#8fa3b5" font-size="10.5" font-weight="600">${op.id}</text>`;
+    body+=`<text x="44" y="${y+rowH*0.62}" fill="#5f7385" font-size="9">${op.name}</text>`;
+    for(const b of LIVE.batches){
+      const st=b.stages.find(s=>s.op===op.id);
+      if(!st)continue;
+      const color=b.prod==="A"?"#4cc2ff":"#ffb04c";
+      const x1=X(st.start),x2=X(st.end),w=Math.max(2,x2-x1);
+      const active=LIVE.t>=st.start&&LIVE.t<st.end;
+      const future=st.start>LIVE.t;
+      body+=`<rect x="${x1.toFixed(1)}" y="${y+5}" width="${w.toFixed(1)}" height="${rowH-10}" rx="2"
+        fill="${color}" opacity="${active?0.98:future?0.16:0.55}"><title>${b.id} · ${op.id}: ${Math.round(st.start)}–${Math.round(st.end)} ч</title></rect>`;
+      if(w>=30)body+=`<text x="${(x1+w/2).toFixed(1)}" y="${(y+rowH*0.62).toFixed(1)}" text-anchor="middle"
+        fill="#0b1520" font-size="9" font-weight="700" pointer-events="none" opacity="${future?0.5:1}">${b.id}</text>`;
+      const clean=(OP_BY_ID[op.id]||{}).clean||0;
+      if(!future&&op.id.indexOf("DS")===0){
+        if(clean>0){
+          body+=`<rect x="${x2.toFixed(1)}" y="${y+5}" width="${Math.max(1.5,X(st.end+clean)-x2).toFixed(1)}"
+            height="${rowH-10}" fill="url(#lwash)" rx="1"><title>Мойка после ${op.id}: ${clean} ч</title></rect>`;
+        }
+        if(op.id==="DS04"){
+          const ws=st.end+clean;
+          body+=`<rect x="${X(ws).toFixed(1)}" y="${y+5}" width="${Math.max(2,X(ws+PRODUCT_WASH)-X(ws)).toFixed(1)}"
+            height="${rowH-10}" fill="url(#lpw)" rx="1"><title>Мойка блока после продукта ${b.id}: ${PRODUCT_WASH} ч</title></rect>`;
+        }
+      }
+    }
+  });
+  const mx=X(LIVE.t).toFixed(1);
+  const marker=`<line x1="${mx}" y1="${PT-8}" x2="${mx}" y2="${H-22}" stroke="#ff5c5c" stroke-width="1.5"/>
+    <text x="${Math.min(+mx+4,W-60)}" y="${H-8}" fill="#ff5c5c" font-size="10" font-weight="700">t = ${Math.round(LIVE.t)} ч</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Этапы симуляции роста">
+    <defs>
+      <pattern id="lwash" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" fill="#8a7bff" opacity=".2"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8a7bff" stroke-width="2" opacity=".8"/>
+      </pattern>
+      <pattern id="lpw" width="5" height="5" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+        <rect width="5" height="5" fill="#ff5c5c" opacity=".25"/><line x1="0" y1="0" x2="0" y2="5" stroke="#ff5c5c" stroke-width="2" opacity=".85"/>
+      </pattern>
+    </defs>
+    ${ticks}${body}${marker}</svg>`;
+}
+
+function liveGrowthSvg(){
+  const cur=liveCurrent();
+  let age=0,label="—",running=false;
+  if(cur){
+    if(LIVE.t<cur.us06.start){age=0;label="US06 начнётся в "+fH(cur.us06.start);}
+    else{age=Math.min(12,(LIVE.t-cur.us06.start)/24);label=(cur.id?cur.id+" · ":"")+"сутки "+age.toFixed(1);running=true;}
+  }
+  const W=560,H=250,ML=48,MR=14,MT=18,MB=34;
+  const X=d=>ML+(d/12)*(W-ML-MR), Y=n=>H-MB-(n/14)*(H-MT-MB);
+  let curve="";
+  for(let d=0;d<=12.0001;d+=0.25)curve+=(curve?" L ":"M ")+X(d).toFixed(1)+" "+Y(cellConc(d)).toFixed(1);
+  let grid="";
+  for(const d of [0,3,6,9,12]){
+    grid+=`<line x1="${X(d).toFixed(1)}" y1="${MT}" x2="${X(d).toFixed(1)}" y2="${H-MB}" stroke="rgba(42,60,78,.5)"/>`;
+    grid+=`<text x="${X(d).toFixed(1)}" y="${H-MB+16}" text-anchor="middle" fill="#5f7385" font-size="10">${d}</text>`;
+  }
+  for(const n of [0,3.5,7,10.5,14]){
+    grid+=`<text x="${ML-8}" y="${(Y(n)+3.5).toFixed(1)}" text-anchor="end" fill="#5f7385" font-size="9.5">${n}</text>`;
+    grid+=`<line x1="${ML}" y1="${Y(n).toFixed(1)}" x2="${W-MR}" y2="${Y(n).toFixed(1)}" stroke="rgba(42,60,78,.35)"/>`;
+  }
+  const px=X(age),py=Y(cellConc(age));
+  const point=running?`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" fill="#3ddc84" stroke="#16222e" stroke-width="2"/>
+    <text x="${Math.min(px+9,W-90).toFixed(1)}" y="${(py-9).toFixed(1)}" fill="#3ddc84" font-size="10.5" font-weight="700">${cellConc(age).toFixed(2)} млн/мл</text>`:"";
+  const peak=`<circle cx="${X(10).toFixed(1)}" cy="${Y(13.66875).toFixed(1)}" r="3.5" fill="#ffb04c"/>
+    <text x="${X(10).toFixed(1)}" y="${(Y(13.66875)-10).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="9.5">пик 13,67</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Кривая роста клеток">
+    <text x="${(ML+(W-ML-MR)/2).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#8fa3b5" font-size="10">сутки культуры в US06</text>
+    ${grid}${peak}
+    <path d="${curve}" fill="none" stroke="#4cc2ff" stroke-width="2" opacity=".85"/>
+    ${point}</svg>`;
+}
+
+function livePaint(force){
+  const now=performance.now?performance.now():Date.now();
+  if(!force&&now-LIVE.lastPaint<80)return;
+  LIVE.lastPaint=now;
+  const stats=document.getElementById("liveStats");
+  if(!stats)return;
+  if(currentView!=="live"&&!force)return;
+
+  const cur=liveCurrent();
+  const st=liveStageOf(cur);
+  const inUS06=cur&&LIVE.t>=cur.us06.start;
+  const age=cur&&inUS06?Math.min(12,(LIVE.t-cur.us06.start)/24):0;
+  const conc=inUS06?cellConc(age):0.1;
+  const busy=LIVE.downFree>LIVE.t+1e-9;
+
+  document.getElementById("liveClock").textContent="t = "+Math.round(LIVE.t)+" ч";
+  document.getElementById("livePhase").textContent=st?st.op:"ожидание запуска";
+  stats.innerHTML=[
+    {l:"Серия",v:cur?cur.id:"—"},
+    {l:"Этап",v:st?st.op:"—"},
+    {l:"Возраст",v:inUS06?age.toFixed(1)+" сут":"0,1 млн/мл"},
+    {l:"Концентрация",v:conc.toFixed(2),c:"var(--a)"},
+    {l:"Жизнеспособные",v:(conc*0.95).toFixed(2)},
+    {l:"Всего клеток",v:Math.round(conc*1000).toLocaleString("ru-RU")+" млрд"},
+    {l:"Даунстрим",v:busy?"занят до "+Math.round(LIVE.downFree)+" ч":"свободен",c:busy?"var(--warn)":"var(--ok)"}
+  ].map(x=>`<div class="kpi"><div class="lbl">${x.l}</div><div class="val" style="font-size:16px${x.c?",color:"+x.c:""}">${x.v}</div></div>`).join("");
+
+  document.getElementById("liveLanes").innerHTML=liveLanesSvg();
+  document.getElementById("liveGrowth").innerHTML=liveGrowthSvg();
+  document.getElementById("growthTag").textContent=cur?cur.id+" · "+(inUS06?"US06, сутки "+age.toFixed(1):"апстрим"):"US06 · сутки 0";
+  document.getElementById("liveLog").innerHTML=LIVE.log.slice(0,40).map(l=>{
+    const cls=l.indexOf("⛔")===0?"liveWarn":(l.indexOf("▶")===0?"liveOk":"");
+    return `<div class="${cls}">${l}</div>`;
+  }).join("");
+}
+
+document.getElementById("liveStart").addEventListener("click",()=>{
+  if(liveLaunch())LIVE.playing=true;
+});
+document.getElementById("livePause").addEventListener("click",()=>{
+  LIVE.playing=!LIVE.playing;
+  LIVE.log.unshift(LIVE.playing?`▶ ${fH(LIVE.t)} — продолжение`:`⏸ ${fH(LIVE.t)} — пауза`);
+  livePaint(true);
+});
+document.getElementById("liveReset").addEventListener("click",liveReset);
+document.getElementById("liveSpeed").addEventListener("change",e=>{LIVE.speed=+e.target.value;});
+function liveLoop(ts){
+  if(!LIVE.lastTs)LIVE.lastTs=ts;
+  const dt=ts-LIVE.lastTs;LIVE.lastTs=ts;
+  if(LIVE.playing&&dt>0&&dt<1000)liveStep(dt);
+  livePaint(false);
+  requestAnimationFrame(liveLoop);
 }
 
 /* ============ Тайм-плеер ============ */
@@ -1182,6 +1470,7 @@ document.querySelectorAll(".tab").forEach(t=>{
     if(currentView==="gantt")setTimeout(()=>drawGantt(currentT),30);
     if(currentView==="load")renderLoad();
     if(currentView==="flow")renderFlow();
+    if(currentView==="live")livePaint(true);
   });
 });
 
@@ -1522,6 +1811,8 @@ document.querySelectorAll(".scen button").forEach(b=>{
 function init(){
   applyScenario({titr:1,ds:1,extraBR:0},"S01 · факт");
   setT(0);
+  LIVE.log.unshift("Готово к запуску: нажмите «Запустить рост в US01»");
+  requestAnimationFrame(liveLoop);
 }
 window.addEventListener("resize",()=>{if(currentView==="gantt")drawGantt(currentT);});
 init();
