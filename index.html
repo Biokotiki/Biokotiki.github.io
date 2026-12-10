@@ -197,13 +197,32 @@ body.readonly .roNote{display:block}
   border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--muted);
   white-space:pre-wrap;word-break:break-all}
 .online{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+
+/* ===== Котики ===== */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.03;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23ffffff'%3E%3Cellipse cx='60' cy='74' rx='15' ry='12'/%3E%3Ccircle cx='42' cy='52' r='7'/%3E%3Ccircle cx='55' cy='43' r='7'/%3E%3Ccircle cx='69' cy='43' r='7'/%3E%3Ccircle cx='82' cy='52' r='7'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:120px 120px}
+.wrap{position:relative;z-index:1}
+.cath1{display:inline-block;margin-right:6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.catbuddy{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;flex-direction:column;
+  align-items:flex-end;gap:8px}
+.catbuddy button{width:52px;height:52px;border-radius:50%;font-size:26px;line-height:1;
+  background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35);
+  padding:0;display:flex;align-items:center;justify-content:center}
+.catbuddy button:hover{border-color:var(--a);transform:translateY(-2px)}
+.catbubble{max-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:8px 12px;font-size:12px;color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.35);
+  opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
+.catbubble.show{opacity:1;transform:none}
+body.locked .catbuddy{display:none}
+@media(max-width:600px){.catbuddy{right:10px;bottom:10px}.catbuddy button{width:46px;height:46px;font-size:22px}}
 </style>
 </head>
 <body class="locked">
 
 <div class="gate" id="gate">
   <form class="gbox" id="gateForm" novalidate>
-    <div class="glyph">🧬</div>
+    <div class="glyph">🐱</div>
     <h2>Цифровой двойник</h2>
     <p class="gsub">Вход по учётной записи.<br>Без пароля можно войти гостем — только просмотр.</p>
     <label for="gUser">Логин</label>
@@ -220,7 +239,7 @@ body.readonly .roNote{display:block}
 
 <div class="wrap">
 <header>
-  <h1>Цифровой двойник производства BIOCAD · 2026</h1>
+  <h1><span class="cath1" title="Мяу!">🐱</span>Цифровой двойник производства BIOCAD · 2026</h1>
   <div class="sub">Антитела BIO-A и BIO-B · асептический апстрим (US01–US06) + даунстрим-очистка (DS01–DS04) · <span id="subBatches">24 серии</span> · горизонт 8760 ч · S01 факт</div>
   <div>
     <span class="chip">Сценарий <b id="scenName">S01 — факт</b></span>
@@ -577,7 +596,13 @@ body.readonly .roNote{display:block}
 <footer>
   Учебная модель производства биопрепаратов. Горизонт — 8760 ч с 01.01 00:00.
   Числа округлены при отображении; расчёты на полной точности. Не является фактическими данными BIOCAD.
+  <span title="Мяу" aria-hidden="true">🐾</span>
 </footer>
+</div>
+
+<div class="catbuddy" id="catBuddy">
+  <div class="catbubble" id="catBubble" role="status"></div>
+  <button type="button" id="catBtn" aria-label="Погладить котика" title="Погладить котика">🐱</button>
 </div>
 
 <script>
@@ -868,7 +893,7 @@ function renderAdmin(){
       <td><span class="pill ${role?role.cls:""}">${escHtml(role?role.name:s.r)}</span></td>
       <td>${escHtml(VIEW_NAMES[s.view]||s.view||"—")}</td>
       <td class="num">${age} с</td></tr>`;
-  }).join(""):`<tr><td colspan="4" style="color:var(--dim)">Нет активных сессий</td></tr>`;
+  }).join(""):`<tr><td colspan="4" style="color:var(--dim)">🐱 Пока никого — тишина</td></tr>`;
 
   const localActs=readActions();
   const seen=new Set();
@@ -880,7 +905,7 @@ function renderAdmin(){
   document.getElementById("admLogBody").innerHTML=acts.slice(0,100).map(a=>
     `<tr><td class="num">${fmtWhen(a.t)}</td><td><b>${escHtml(a.u)}</b></td>
       <td>${escHtml(a.type)}${a.detail?" · "+escHtml(a.detail):""}</td></tr>`
-  ).join("")||`<tr><td colspan="3" style="color:var(--dim)">Журнал пуст</td></tr>`;
+  ).join("")||`<tr><td colspan="3" style="color:var(--dim)">🐾 Журнал пуст</td></tr>`;
 
   const users=allUsers();
   document.getElementById("admUserCount").textContent=users.length;
@@ -2576,6 +2601,31 @@ document.querySelectorAll(".scen button").forEach(b=>{
     applyScenario(p,names[m]||m);
   });
 });
+
+/* ============ Котик-помощник ============ */
+(function(){
+  const btn=document.getElementById("catBtn"), bubble=document.getElementById("catBubble");
+  if(!btn||!bubble)return;
+  const phrases=[
+    "Мяу! План выглядит сбалансированным.",
+    "Мурр… загляни в загрузку CHR2.",
+    "Титр выше — циклов больше. Мяу.",
+    "Не забудь про мойку после операции 🐾",
+    "Гантт сдвинулся — я заметил.",
+    "Пора пить чай ☕",
+    "Я охраняю расписание. Мур.",
+    "Белки посчитаны, можно и поспать 😸"
+  ];
+  let t=null;
+  btn.addEventListener("click",()=>{
+    bubble.textContent=phrases[Math.floor(Math.random()*phrases.length)];
+    bubble.classList.add("show");
+    btn.textContent="😺";
+    setTimeout(()=>{btn.textContent="🐱";},450);
+    clearTimeout(t);
+    t=setTimeout(()=>bubble.classList.remove("show"),4200);
+  });
+})();
 
 /* ============ Инициализация ============ */
 function init(){
