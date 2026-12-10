@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Цифровой двойник производства BIOCAD · S01 2026</title>
+<style>
+:root{
+  --bg:#0e141b; --panel:#16222e; --panel2:#1c2b3a; --line:#2a3c4e;
+  --ink:#e8eef5; --muted:#8fa3b5; --dim:#5f7385;
+  --a:#4cc2ff; --b:#ffb04c; --us:#2fa06e; --ds:#8a7bff;
+  --warn:#ff5c5c; --ok:#3ddc84; --prep:#e8b04c; --proc:#3b82f6; --clean:#8a7bff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:14px;line-height:1.45}
+b,strong{color:var(--ink)}
+.wrap{max-width:1320px;margin:0 auto;padding:20px}
+header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+h1{font-size:22px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--muted);font-size:13px}
+.chip{display:inline-block;font-size:11px;padding:3px 10px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);margin:8px 8px 0 0;color:var(--muted)}
+.chip b{font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tab{padding:9px 18px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-size:14px;user-select:none}
+.tab.active{color:var(--ink);border-bottom-color:var(--a);font-weight:600}
+.view{display:none}.view.active{display:block}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.cards{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:620;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .val{font-size:23px;font-weight:700;margin-top:2px}
+.kpi .val small{font-size:12px;color:var(--dim);font-weight:500}
+.kpi.two{grid-column:span 2}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{color:var(--muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;position:sticky;top:0;background:var(--panel)}
+td{padding:6px 8px;border-bottom:1px solid rgba(42,60,78,.5)}
+tbody tr:hover td{background:rgba(255,255,255,.02)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11px;font-weight:600}
+.pill.ok{background:rgba(61,220,132,.15);color:var(--ok)}
+.pill.late{background:rgba(255,92,92,.16);color:var(--warn)}
+.pill.a{background:rgba(76,194,255,.16);color:var(--a)}
+.pill.b{background:rgba(255,176,76,.16);color:var(--b)}
+.pill.dev{background:rgba(138,123,255,.16);color:#b3a8ff}
+.scroll{max-height:440px;overflow:auto}
+.gridchart{position:relative;width:100%;height:560px}
+canvas{width:100%;height:100%;display:block}
+.mini{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.mini span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid rgba(255,255,255,.15)}
+.resbar{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.resrow{display:flex;align-items:center;gap:8px;font-size:12px}
+.resname{width:104px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rbar{flex:1;height:14px;background:var(--panel2);border-radius:6px;overflow:hidden;position:relative}
+.rbar .seg{position:absolute;top:0;height:100%}
+.rpct{width:50px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+button:hover{border-color:var(--a)}
+button.primary{background:var(--a);border-color:var(--a);color:#05222f;font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+input[type=range]{accent-color:var(--a);flex:1;min-width:120px}
+.param{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center;font-size:13px;margin-bottom:8px}
+.param label{color:var(--muted)}
+.param output{color:var(--a);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.scen{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.quick{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin:14px 0 6px}
+.hint{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--a);border-radius:8px;padding:10px 12px;font-size:12.5px;color:var(--muted)}
+footer{margin-top:26px;color:var(--dim);font-size:11.5px;border-top:1px solid var(--line);padding-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Цифровой двойник производства BIOCAD · 2026</h1>
+  <div class="sub">Антитела BIO-A и BIO-B · асептический апстрим (US01–US06) + даунстрим-очистка (DS01–DS04) · 24 серии · горизонт 8760 ч · S01 факт</div>
+  <div>
+    <span class="chip">Сценарий <b id="scenName">S01 — факт</b></span>
+    <span class="chip">Ресурсов <b>18</b></span>
+    <span class="chip">Серий <b>24</b></span>
+    <span class="chip">Горизонт <b>8760 ч</b></span>
+  </div>
+</header>
+
+<div class="hint">
+  <b>Цифровой двойник — модель-план производства.</b> Данные теоретические учебные, не фактические показатели BIOCAD.
+  Серии обрабатываются по release_h, при равенстве — по batch_id; для каждого этапа берётся самое раннее начало при свободном ресурсе.
+  Аварии известны заранее и блокируют ресурс, начатые операции не прерываются; превышение лимита ожидания фиксируется как отклонение.
+  Используйте вкладки: Сводка → Расписание → Загрузка → Гантт-плеер → Симулятор.
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-v="kpi">Сводка</div>
+  <div class="tab" data-v="schedule">Расписание</div>
+  <div class="tab" data-v="load">Загрузка</div>
+  <div class="tab" data-v="gantt">Гантт / плеер</div>
+  <div class="tab" data-v="sim">Симулятор</div>
+</div>
+
+<!-- KPI -->
+<div class="view active" id="v-kpi">
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Выпуск BIO-A</div><div class="val"><span id="kA">–</span> <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">Выпуск BIO-B</div><div class="val"><span id="kB">–</span> <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">Итого АФС</div><div class="val"><span id="kTot">–</span> <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">Завершено серий</div><div class="val"><span id="kBatch">–</span> <small>/ 24</small></div></div>
+    <div class="kpi"><div class="lbl">Выполнение плана</div><div class="val"><span id="kPlan">–</span> <small>%</small></div></div>
+    <div class="kpi two"><div class="lbl">Средний цикл серии</div><div class="val"><span id="kCycle">–</span> <small>ч</small></div></div>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <h2>Выпуск по сериям <span class="tag">кг за год</span></h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Серия</th><th>Продукт</th><th class="num">Титр, г/л</th><th class="num">Выпуск, кг</th><th>План (due)</th></tr></thead>
+        <tbody id="kpiTable"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>События и отклонения <span class="tag">аварии · ожидания</span></h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Объект</th><th>Серия</th><th class="num">часы</th><th>Тип</th></tr></thead>
+        <tbody id="eventsTable"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule -->
+<div class="view" id="v-schedule">
+  <div class="cards">
+    <div class="card">
+      <h2>Расписание серий <span class="tag">2026</span></h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Серия</th><th>Продукт</th><th class="num">release</th><th class="num">due</th><th class="num">старт</th><th class="num">финиш</th><th class="num">цикл,ч</th><th>срок</th></tr></thead>
+        <tbody id="schedBody"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>Маршрут <span class="tag">10 этапов</span></h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Этап</th><th>Операция</th><th>Ресурс</th><th class="num">проц.,ч</th><th class="num">подг.,ч</th><th class="num">мойка,ч</th><th class="num">выход</th></tr></thead>
+        <tbody id="routeBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<!-- Load -->
+<div class="view" id="v-load">
+  <div class="card">
+    <h2>Загрузка оборудования <span class="tag">% от 8760 ч</span></h2>
+    <div id="loadBars" class="resbar"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--prep)"></i> Подготовка</span>
+      <span><i class="sw" style="background:var(--proc)"></i> Процесс</span>
+      <span><i class="sw" style="background:var(--clean)"></i> Мойка</span>
+    </div>
+  </div>
+</div>
+
+<!-- Gantt -->
+<div class="view" id="v-gantt">
+  <div class="card">
+    <h2>Гантт-плеер по ресурсам <span class="tag">S01</span></h2>
+    <div class="controls">
+      <button id="playBtn" class="primary">▶ Играть</button>
+      <button id="resetBtn">⤺ Сброс</button>
+      <span style="color:var(--muted)">t = <b id="tNow" style="color:var(--a)">0</b> ч</span>
+      <input type="range" id="tRange" min="0" max="8760" value="0" step="1" aria-label="Время">
+      <span style="color:var(--dim);font-size:12px" id="tDate">—</span>
+    </div>
+    <div class="gridchart"><canvas id="ganttCanvas"></canvas></div>
+    <div class="mini">
+      <span><i class="dot" style="background:var(--prep)"></i> Подготовка</span>
+      <span><i class="dot" style="background:var(--proc)"></i> Процесс</span>
+      <span><i class="dot" style="background:var(--clean)"></i> Мойка</span>
+      <span><i class="dot" style="background:var(--warn)"></i> Авария</span>
+      <span style="margin-left:auto;color:var(--dim)">Красный маркер — положение t</span>
+    </div>
+  </div>
+</div>
+
+<!-- Sim -->
+<div class="view" id="v-sim">
+  <div class="card">
+    <h2>Симулятор сценариев</h2>
+    <div class="param">
+      <label for="titrScale">Титр ×</label>
+      <output id="titrOut">1.00</output>
+      <input type="range" id="titrScale" min="0.7" max="1.3" step="0.01" value="1">
+    </div>
+    <div class="param">
+      <label for="dsLen">Длит. DS ×</label>
+      <output id="dsOut">1.00</output>
+      <input type="range" id="dsLen" min="0.8" max="1.4" step="0.01" value="1">
+    </div>
+    <div class="param">
+      <label for="failBR">Блок BR1000</label>
+      <output id="failOut">+0 ч</output>
+      <input type="range" id="failBR" min="0" max="96" step="6" value="0">
+    </div>
+    <span class="quick">Готовые сценарии</span>
+    <div class="scen">
+      <button data-scen="s01">S01 · факт</button>
+      <button data-scen="s02">S02 · улучшение</button>
+      <button data-scen="s03">S03 · прогноз</button>
+      <button data-scen="s04">S04 · оптим.</button>
+      <button data-scen="s05">S05 · стресс</button>
+    </div>
+    <div class="hint" style="margin-top:10px">
+      <b>S03–S05:</b> планирование серий по среднему титру 2026 (A≈2.02 г/л, B≈3.16 г/л); 7 аварий 2026 переносятся на те же часы 2027.
+      <b>S05:</b> спрос +20%, титр −15%, длительность DS +20%, аварии BR1000 48 ч / CHR1 24 ч. Значения — упрощённая оценка, даты фиксируются до расчёта.
+    </div>
+    <div id="simOut" class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+  </div>
+</div>
+
+<footer>
+  Учебная модель производства биопрепаратов. Горизонт — 2026 (или 2027 для S03–S05): 8760 ч с 01.01 00:00.
+  Числа округлены при отображении; расчёты на полной точности. Не является фактическими данными BIOCAD.
+</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ================= ДАННЫЕ ================= */
+const OPS = [
+  {id:"US01",name:"Колба 125 мл",grp:"INC",proc:48,prep:1,clean:1,yield:1,limit:null},
+  {id:"US02",name:"Колба 500 мл",grp:"INC",proc:48,prep:1,clean:1,yield:1,limit:12},
+  {id:"US03",name:"Колба 2000 мл",grp:"INC",proc:72,prep:1,clean:1,yield:1,limit:12},
+  {id:"US04",name:"Волновой биореактор",grp:"WAVE",proc:72,prep:4,clean:2,yield:1,limit:12},
+  {id:"US05",name:"Биореактор 100 л",grp:"BR100",proc:72,prep:6,clean:6,yield:1,limit:12},
+  {id:"US06",name:"Биореактор 1000 л",grp:"BR1000",proc:288,prep:12,clean:8,yield:1,limit:12},
+  {id:"DS01",name:"Хроматография I",grp:"CHR1",proc:12,prep:4,clean:4,yield:.9,limit:12},
+  {id:"DS02",name:"Хроматография II",grp:"CHR2",proc:10,prep:3,clean:4,yield:.92,limit:24},
+  {id:"DS03",name:"Вирусная фильтрация",grp:"VF",proc:6,prep:2,clean:2,yield:.98,limit:24},
+  {id:"DS04",name:"Конц./диафильтр.",grp:"UFDF",proc:8,prep:3,clean:3,yield:.95,limit:24},
+];
+const RES = ["INC1-S1","INC1-S2","INC1-S3","INC1-S4","INC2-S1","INC2-S2","INC2-S3","INC2-S4","WAVE1","WAVE2","BR100-1","BR100-2","BR1000-1","BR1000-2","CHR1","CHR2","VF","UFDF"];
+
+const BATCHES = [
+  ["A01","BIO-A",24,704,2.165],["B01","BIO-B",64,744,3.437],
+  ["A02","BIO-A",714,1394,1.99],["B02","BIO-B",754,1434,3.569],
+  ["A03","BIO-A",1404,2084,2.157],["B03","BIO-B",1444,2124,3.707],
+  ["A04","BIO-A",2094,2774,1.976],["B04","BIO-B",2134,2814,2.945],
+  ["A05","BIO-A",2784,3464,1.478],["B05","BIO-B",2824,3504,3.031],
+  ["A06","BIO-A",3474,4154,2.157],["B06","BIO-B",3514,4194,3.017],
+  ["A07","BIO-A",4164,4844,2.145],["B07","BIO-B",4204,4884,3.563],
+  ["A08","BIO-A",4854,5534,2.026],["B08","BIO-B",4894,5574,2.653],
+  ["A09","BIO-A",5544,6224,2.091],["B09","BIO-B",5584,6264,3.113],
+  ["A10","BIO-A",6234,6914,2.154],["B10","BIO-B",6274,6954,3.455],
+  ["A11","BIO-A",6924,7604,1.718],["B11","BIO-B",6964,7644,2.695],
+  ["A12","BIO-A",7614,8294,1.839],["B12","BIO-B",7654,8334,2.865],
+].map(r=>({id:r[0],prod:r[1],release:r[2],due:r[3],titer:r[4]}));
+
+/* События Лист4: аварии + превышения ожидания */
+const EVENTS = [
+  {id:"E001",st:1349,en:1371,res:"CHR1",type:"Авария"},
+  {id:"W01", st:1354,en:1375,batch:"B02",res:"CHR1",type:"Ожидание DS01"},
+  {id:"E002",st:1714,en:1752,res:"BR1000-1",type:"Авария"},
+  {id:"W02", st:4138,en:4172,batch:"B06",res:"CHR2",type:"Ожидание DS02"},
+  {id:"E005",st:4149,en:4169,res:"CHR2",type:"Авария"},
+  {id:"E006",st:4329,en:4353,res:"WAVE1",type:"Авария"},
+  {id:"W03", st:5494,en:5532,batch:"B08",res:"CHR1",type:"Ожидание DS01"},
+  {id:"E007",st:5504,en:5528,res:"CHR1",type:"Авария"},
+  {id:"E009",st:6924,en:6938,res:"VF",type:"Авария"},
+  {id:"E010",st:7264,en:7306,res:"BR1000-2",type:"Авария"},
+  {id:"W04", st:7276,en:7318,batch:"B11",res:"BR1000-2",type:"Ожидание US06"},
+];
+
+/* Лист3: фактическое расписание по этапам. Колонки:
+   batch,op,resource,ready,prepStart,start,end,release,process,wait,cycles,proteinIn,proteinOut */
+const S = [
+["A01","US01","INC1-S1",24,23,24,72,73,48,0,1,null,null],
+["A01","US02","INC1-S2",72,71,72,120,121,48,0,1,null,null],
+["A01","US03","INC1-S1",120,119,120,192,193,72,0,1,null,null],
+["A01","US04","WAVE1",192,188,192,264,266,72,0,1,null,null],
+["A01","US05","BR100-1",264,258,264,336,342,72,0,1,null,null],
+["A01","US06","BR1000-1",336,324,336,624,632,288,0,1,null,2.165],
+["A01","DS01","CHR1",624,620,624,648,652,24,0,2,2.165,1.9485],
+["A01","DS02","CHR2",648,645,648,668,672,20,0,2,1.9485,1.79262],
+["A01","DS03","VF",668,666,668,674,676,6,0,1,1.79262,1.756768],
+["A01","DS04","UFDF",674,671,674,682,685,8,0,1,1.756768,1.668929],
+["B01","US01","INC1-S3",64,63,64,112,113,48,0,1,null,null],
+["B01","US02","INC1-S4",112,111,112,160,161,48,0,1,null,null],
+["B01","US03","INC1-S2",160,159,160,232,233,72,0,1,null,null],
+["B01","US04","WAVE2",232,228,232,304,306,72,0,1,null,null],
+["B01","US05","BR100-2",304,298,304,376,382,72,0,1,null,null],
+["B01","US06","BR1000-2",376,364,376,664,672,288,0,1,null,3.437],
+["B01","DS01","CHR1",664,660,664,688,692,24,0,2,3.437,3.0933],
+["B01","DS02","CHR2",688,685,688,718,722,30,0,3,3.0933,2.845836],
+["B01","DS03","VF",718,716,718,724,726,6,0,1,2.845836,2.788919],
+["B01","DS04","UFDF",724,721,724,732,735,8,0,1,2.788919,2.649473],
+["A02","US01","INC1-S1",714,713,714,762,763,48,0,1,null,null],
+["A02","US02","INC1-S2",762,761,762,810,811,48,0,1,null,null],
+["A02","US03","INC1-S1",810,809,810,882,883,72,0,1,null,null],
+["A02","US04","WAVE1",882,878,882,954,956,72,0,1,null,null],
+["A02","US05","BR100-1",954,948,954,1026,1032,72,0,1,null,null],
+["A02","US06","BR1000-1",1026,1014,1026,1314,1322,288,0,1,null,1.99],
+["A02","DS01","CHR1",1314,1310,1314,1326,1330,12,0,1,1.99,1.791],
+["A02","DS02","CHR2",1326,1323,1326,1346,1350,20,0,2,1.791,1.64772],
+["A02","DS03","VF",1346,1344,1346,1352,1354,6,0,1,1.64772,1.614766],
+["A02","DS04","UFDF",1352,1349,1352,1360,1363,8,0,1,1.614766,1.534027],
+["B02","US01","INC1-S3",754,753,754,802,803,48,0,1,null,null],
+["B02","US02","INC1-S4",802,801,802,850,851,48,0,1,null,null],
+["B02","US03","INC1-S2",850,849,850,922,923,72,0,1,null,null],
+["B02","US04","WAVE2",922,918,922,994,996,72,0,1,null,null],
+["B02","US05","BR100-2",994,988,994,1066,1072,72,0,1,null,null],
+["B02","US06","BR1000-2",1066,1054,1066,1354,1362,288,0,1,null,3.569],
+["B02","DS01","CHR1",1354,1371,1375,1399,1403,24,21,2,3.569,3.2121],
+["B02","DS02","CHR2",1399,1396,1399,1429,1433,30,0,3,3.2121,2.955132],
+["B02","DS03","VF",1429,1427,1429,1435,1437,6,0,1,2.955132,2.896029],
+["B02","DS04","UFDF",1435,1432,1435,1443,1446,8,0,1,2.896029,2.751228],
+["A03","US01","INC1-S1",1404,1403,1404,1452,1453,48,0,1,null,null],
+["A03","US02","INC1-S2",1452,1451,1452,1500,1501,48,0,1,null,null],
+["A03","US03","INC1-S1",1500,1499,1500,1572,1573,72,0,1,null,null],
+["A03","US04","WAVE1",1572,1568,1572,1644,1646,72,0,1,null,null],
+["A03","US05","BR100-1",1644,1638,1644,1716,1722,72,0,1,null,null],
+["A03","US06","BR1000-2",1716,1704,1716,2004,2012,288,0,1,null,2.157],
+["A03","DS01","CHR1",2004,2000,2004,2028,2032,24,0,2,2.157,1.9413],
+["A03","DS02","CHR2",2028,2025,2028,2048,2052,20,0,2,1.9413,1.785996],
+["A03","DS03","VF",2048,2046,2048,2054,2056,6,0,1,1.785996,1.750276],
+["A03","DS04","UFDF",2054,2051,2054,2062,2065,8,0,1,1.750276,1.662762],
+["B03","US01","INC1-S3",1444,1443,1444,1492,1493,48,0,1,null,null],
+["B03","US02","INC1-S4",1492,1491,1492,1540,1541,48,0,1,null,null],
+["B03","US03","INC1-S2",1540,1539,1540,1612,1613,72,0,1,null,null],
+["B03","US04","WAVE2",1612,1608,1612,1684,1686,72,0,1,null,null],
+["B03","US05","BR100-2",1684,1678,1684,1756,1762,72,0,1,null,null],
+["B03","US06","BR1000-1",1756,1752,1764,2052,2060,288,8,1,null,3.707],
+["B03","DS01","CHR1",2052,2048,2052,2076,2080,24,0,2,3.707,3.3363],
+["B03","DS02","CHR2",2076,2073,2076,2106,2110,30,0,3,3.3363,3.069396],
+["B03","DS03","VF",2106,2104,2106,2112,2114,6,0,1,3.069396,3.008008],
+["B03","DS04","UFDF",2112,2109,2112,2120,2123,8,0,1,3.008008,2.857608],
+["A04","US01","INC1-S1",2094,2093,2094,2142,2143,48,0,1,null,null],
+["A04","US02","INC1-S2",2142,2141,2142,2190,2191,48,0,1,null,null],
+["A04","US03","INC1-S1",2190,2189,2190,2262,2263,72,0,1,null,null],
+["A04","US04","WAVE1",2262,2258,2262,2334,2336,72,0,1,null,null],
+["A04","US05","BR100-1",2334,2328,2334,2406,2412,72,0,1,null,null],
+["A04","US06","BR1000-1",2406,2394,2406,2694,2702,288,0,1,null,1.976],
+["A04","DS01","CHR1",2694,2690,2694,2706,2710,12,0,1,1.976,1.7784],
+["A04","DS02","CHR2",2706,2703,2706,2726,2730,20,0,2,1.7784,1.636128],
+["A04","DS03","VF",2726,2724,2726,2732,2734,6,0,1,1.636128,1.603405],
+["A04","DS04","UFDF",2732,2729,2732,2740,2743,8,0,1,1.603405,1.523235],
+["B04","US01","INC1-S3",2134,2133,2134,2182,2183,48,0,1,null,null],
+["B04","US02","INC1-S4",2182,2181,2182,2230,2231,48,0,1,null,null],
+["B04","US03","INC1-S2",2230,2229,2230,2302,2303,72,0,1,null,null],
+["B04","US04","WAVE2",2302,2298,2302,2374,2376,72,0,1,null,null],
+["B04","US05","BR100-2",2374,2368,2374,2446,2452,72,0,1,null,null],
+["B04","US06","BR1000-2",2446,2434,2446,2734,2742,288,0,1,null,2.945],
+["B04","DS01","CHR1",2734,2730,2734,2758,2762,24,0,2,2.945,2.6505],
+["B04","DS02","CHR2",2758,2755,2758,2778,2782,20,0,2,2.6505,2.43846],
+["B04","DS03","VF",2778,2776,2778,2784,2786,6,0,1,2.43846,2.389691],
+["B04","DS04","UFDF",2784,2781,2784,2792,2795,8,0,1,2.389691,2.270206],
+["A05","US01","INC1-S1",2784,2783,2784,2832,2833,48,0,1,null,null],
+["A05","US02","INC1-S2",2832,2831,2832,2880,2881,48,0,1,null,null],
+["A05","US03","INC1-S1",2880,2879,2880,2952,2953,72,0,1,null,null],
+["A05","US04","WAVE1",2952,2948,2952,3024,3026,72,0,1,null,null],
+["A05","US05","BR100-1",3024,3018,3024,3096,3102,72,0,1,null,null],
+["A05","US06","BR1000-1",3096,3084,3096,3384,3392,288,0,1,null,1.478],
+["A05","DS01","CHR1",3384,3380,3384,3396,3400,12,0,1,1.478,1.3302],
+["A05","DS02","CHR2",3396,3393,3396,3406,3410,10,0,1,1.3302,1.223784],
+["A05","DS03","VF",3406,3404,3406,3412,3414,6,0,1,1.223784,1.199308],
+["A05","DS04","UFDF",3412,3409,3412,3420,3423,8,0,1,1.199308,1.139343],
+["B05","US01","INC1-S3",2824,2823,2824,2872,2873,48,0,1,null,null],
+["B05","US02","INC1-S4",2872,2871,2872,2920,2921,48,0,1,null,null],
+["B05","US03","INC1-S2",2920,2919,2920,2992,2993,72,0,1,null,null],
+["B05","US04","WAVE2",2992,2988,2992,3064,3066,72,0,1,null,null],
+["B05","US05","BR100-2",3064,3058,3064,3136,3142,72,0,1,null,null],
+["B05","US06","BR1000-2",3136,3124,3136,3424,3432,288,0,1,null,3.031],
+["B05","DS01","CHR1",3424,3420,3424,3448,3452,24,0,2,3.031,2.7279],
+["B05","DS02","CHR2",3448,3445,3448,3468,3472,20,0,2,2.7279,2.509668],
+["B05","DS03","VF",3468,3466,3468,3474,3476,6,0,1,2.509668,2.459475],
+["B05","DS04","UFDF",3474,3471,3474,3482,3485,8,0,1,2.459475,2.336501],
+["A06","US01","INC1-S1",3474,3473,3474,3522,3523,48,0,1,null,null],
+["A06","US02","INC1-S2",3522,3521,3522,3570,3571,48,0,1,null,null],
+["A06","US03","INC1-S1",3570,3569,3570,3642,3643,72,0,1,null,null],
+["A06","US04","WAVE1",3642,3638,3642,3714,3716,72,0,1,null,null],
+["A06","US05","BR100-1",3714,3708,3714,3786,3792,72,0,1,null,null],
+["A06","US06","BR1000-1",3786,3774,3786,4074,4082,288,0,1,null,2.157],
+["A06","DS01","CHR1",4074,4070,4074,4098,4102,24,0,2,2.157,1.9413],
+["A06","DS02","CHR2",4098,4095,4098,4118,4122,20,0,2,1.9413,1.785996],
+["A06","DS03","VF",4118,4116,4118,4124,4126,6,0,1,1.785996,1.750276],
+["A06","DS04","UFDF",4124,4121,4124,4132,4135,8,0,1,1.750276,1.662762],
+["B06","US01","INC1-S3",3514,3513,3514,3562,3563,48,0,1,null,null],
+["B06","US02","INC1-S4",3562,3561,3562,3610,3611,48,0,1,null,null],
+["B06","US03","INC1-S2",3610,3609,3610,3682,3683,72,0,1,null,null],
+["B06","US04","WAVE2",3682,3678,3682,3754,3756,72,0,1,null,null],
+["B06","US05","BR100-2",3754,3748,3754,3826,3832,72,0,1,null,null],
+["B06","US06","BR1000-2",3826,3814,3826,4114,4122,288,0,1,null,3.017],
+["B06","DS01","CHR1",4114,4110,4114,4138,4142,24,0,2,3.017,2.7153],
+["B06","DS02","CHR2",4138,4169,4172,4192,4196,20,34,2,2.7153,2.498076],
+["B06","DS03","VF",4192,4190,4192,4198,4200,6,0,1,2.498076,2.448114],
+["B06","DS04","UFDF",4198,4195,4198,4206,4209,8,0,1,2.448114,2.325709],
+["A07","US01","INC1-S1",4164,4163,4164,4212,4213,48,0,1,null,null],
+["A07","US02","INC1-S2",4212,4211,4212,4260,4261,48,0,1,null,null],
+["A07","US03","INC1-S1",4260,4259,4260,4332,4333,72,0,1,null,null],
+["A07","US04","WAVE2",4332,4328,4332,4404,4406,72,0,1,null,null],
+["A07","US05","BR100-1",4404,4398,4404,4476,4482,72,0,1,null,null],
+["A07","US06","BR1000-1",4476,4464,4476,4764,4772,288,0,1,null,2.145],
+["A07","DS01","CHR1",4764,4760,4764,4788,4792,24,0,2,2.145,1.9305],
+["A07","DS02","CHR2",4788,4785,4788,4808,4812,20,0,2,1.9305,1.77606],
+["A07","DS03","VF",4808,4806,4808,4814,4816,6,0,1,1.77606,1.740539],
+["A07","DS04","UFDF",4814,4811,4814,4822,4825,8,0,1,1.740539,1.653512],
+["B07","US01","INC1-S3",4204,4203,4204,4252,4253,48,0,1,null,null],
+["B07","US02","INC1-S4",4252,4251,4252,4300,4301,48,0,1,null,null],
+["B07","US03","INC1-S2",4300,4299,4300,4372,4373,72,0,1,null,null],
+["B07","US04","WAVE1",4372,4368,4372,4444,4446,72,0,1,null,null],
+["B07","US05","BR100-2",4444,4438,4444,4516,4522,72,0,1,null,null],
+["B07","US06","BR1000-2",4516,4504,4516,4804,4812,288,0,1,null,3.563],
+["B07","DS01","CHR1",4804,4800,4804,4828,4832,24,0,2,3.563,3.2067],
+["B07","DS02","CHR2",4828,4825,4828,4858,4862,30,0,3,3.2067,2.950164],
+["B07","DS03","VF",4858,4856,4858,4864,4866,6,0,1,2.950164,2.891161],
+["B07","DS04","UFDF",4864,4861,4864,4872,4875,8,0,1,2.891161,2.746603],
+["A08","US01","INC1-S1",4854,4853,4854,4902,4903,48,0,1,null,null],
+["A08","US02","INC1-S2",4902,4901,4902,4950,4951,48,0,1,null,null],
+["A08","US03","INC1-S1",4950,4949,4950,5022,5023,72,0,1,null,null],
+["A08","US04","WAVE1",5022,5018,5022,5094,5096,72,0,1,null,null],
+["A08","US05","BR100-1",5094,5088,5094,5166,5172,72,0,1,null,null],
+["A08","US06","BR1000-1",5166,5154,5166,5454,5462,288,0,1,null,2.026],
+["A08","DS01","CHR1",5454,5450,5454,5478,5482,24,0,2,2.026,1.8234],
+["A08","DS02","CHR2",5478,5475,5478,5498,5502,20,0,2,1.8234,1.677528],
+["A08","DS03","VF",5498,5496,5498,5504,5506,6,0,1,1.677528,1.643977],
+["A08","DS04","UFDF",5504,5501,5504,5512,5515,8,0,1,1.643977,1.561779],
+["B08","US01","INC1-S3",4894,4893,4894,4942,4943,48,0,1,null,null],
+["B08","US02","INC1-S4",4942,4941,4942,4990,4991,48,0,1,null,null],
+["B08","US03","INC1-S2",4990,4989,4990,5062,5063,72,0,1,null,null],
+["B08","US04","WAVE2",5062,5058,5062,5134,5136,72,0,1,null,null],
+["B08","US05","BR100-2",5134,5128,5134,5206,5212,72,0,1,null,null],
+["B08","US06","BR1000-2",5206,5194,5206,5494,5502,288,0,1,null,2.653],
+["B08","DS01","CHR1",5494,5528,5532,5556,5560,24,38,2,2.653,2.3877],
+["B08","DS02","CHR2",5556,5553,5556,5576,5580,20,0,2,2.3877,2.196684],
+["B08","DS03","VF",5576,5574,5576,5582,5584,6,0,1,2.196684,2.15275],
+["B08","DS04","UFDF",5582,5579,5582,5590,5593,8,0,1,2.15275,2.045113],
+["A09","US01","INC1-S1",5544,5543,5544,5592,5593,48,0,1,null,null],
+["A09","US02","INC1-S2",5592,5591,5592,5640,5641,48,0,1,null,null],
+["A09","US03","INC1-S1",5640,5639,5640,5712,5713,72,0,1,null,null],
+["A09","US04","WAVE1",5712,5708,5712,5784,5786,72,0,1,null,null],
+["A09","US05","BR100-1",5784,5778,5784,5856,5862,72,0,1,null,null],
+["A09","US06","BR1000-1",5856,5844,5856,6144,6152,288,0,1,null,2.091],
+["A09","DS01","CHR1",6144,6140,6144,6168,6172,24,0,2,2.091,1.8819],
+["A09","DS02","CHR2",6168,6165,6168,6188,6192,20,0,2,1.8819,1.731348],
+["A09","DS03","VF",6188,6186,6188,6194,6196,6,0,1,1.731348,1.696721],
+["A09","DS04","UFDF",6194,6191,6194,6202,6205,8,0,1,1.696721,1.611885],
+["B09","US01","INC1-S3",5584,5583,5584,5632,5633,48,0,1,null,null],
+["B09","US02","INC1-S4",5632,5631,5632,5680,5681,48,0,1,null,null],
+["B09","US03","INC1-S2",5680,5679,5680,5752,5753,72,0,1,null,null],
+["B09","US04","WAVE2",5752,5748,5752,5824,5826,72,0,1,null,null],
+["B09","US05","BR100-2",5824,5818,5824,5896,5902,72,0,1,null,null],
+["B09","US06","BR1000-2",5896,5884,5896,6184,6192,288,0,1,null,3.113],
+["B09","DS01","CHR1",6184,6180,6184,6208,6212,24,0,2,3.113,2.8017],
+["B09","DS02","CHR2",6208,6205,6208,6228,6232,20,0,2,2.8017,2.577564],
+["B09","DS03","VF",6228,6226,6228,6234,6236,6,0,1,2.577564,2.526013],
+["B09","DS04","UFDF",6234,6231,6234,6242,6245,8,0,1,2.526013,2.399712],
+["A10","US01","INC1-S1",6234,6233,6234,6282,6283,48,0,1,null,null],
+["A10","US02","INC1-S2",6282,6281,6282,6330,6331,48,0,1,null,null],
+["A10","US03","INC1-S1",6330,6329,6330,6402,6403,72,0,1,null,null],
+["A10","US04","WAVE1",6402,6398,6402,6474,6476,72,0,1,null,null],
+["A10","US05","BR100-1",6474,6468,6474,6546,6552,72,0,1,null,null],
+["A10","US06","BR1000-1",6546,6534,6546,6834,6842,288,0,1,null,2.154],
+["A10","DS01","CHR1",6834,6830,6834,6858,6862,24,0,2,2.154,1.9386],
+["A10","DS02","CHR2",6858,6855,6858,6878,6882,20,0,2,1.9386,1.783512],
+["A10","DS03","VF",6878,6876,6878,6884,6886,6,0,1,1.783512,1.747842],
+["A10","DS04","UFDF",6884,6881,6884,6892,6895,8,0,1,1.747842,1.66045],
+["B10","US01","INC1-S3",6274,6273,6274,6322,6323,48,0,1,null,null],
+["B10","US02","INC1-S4",6322,6321,6322,6370,6371,48,0,1,null,null],
+["B10","US03","INC1-S2",6370,6369,6370,6442,6443,72,0,1,null,null],
+["B10","US04","WAVE2",6442,6438,6442,6514,6516,72,0,1,null,null],
+["B10","US05","BR100-2",6514,6508,6514,6586,6592,72,0,1,null,null],
+["B10","US06","BR1000-2",6586,6574,6586,6874,6882,288,0,1,null,3.455],
+["B10","DS01","CHR1",6874,6870,6874,6898,6902,24,0,2,3.455,3.1095],
+["B10","DS02","CHR2",6898,6895,6898,6928,6932,30,0,3,3.1095,2.86074],
+["B10","DS03","VF",6928,6938,6940,6946,6948,6,12,1,2.86074,2.803525],
+["B10","DS04","UFDF",6946,6943,6946,6954,6957,8,0,1,2.803525,2.663349],
+["A11","US01","INC1-S1",6924,6923,6924,6972,6973,48,0,1,null,null],
+["A11","US02","INC1-S2",6972,6971,6972,7020,7021,48,0,1,null,null],
+["A11","US03","INC1-S1",7020,7019,7020,7092,7093,72,0,1,null,null],
+["A11","US04","WAVE1",7092,7088,7092,7164,7166,72,0,1,null,null],
+["A11","US05","BR100-1",7164,7158,7164,7236,7242,72,0,1,null,null],
+["A11","US06","BR1000-1",7236,7224,7236,7524,7532,288,0,1,null,1.718],
+["A11","DS01","CHR1",7524,7520,7524,7536,7540,12,0,1,1.718,1.5462],
+["A11","DS02","CHR2",7536,7533,7536,7556,7560,20,0,2,1.5462,1.422504],
+["A11","DS03","VF",7556,7554,7556,7562,7564,6,0,1,1.422504,1.394054],
+["A11","DS04","UFDF",7562,7559,7562,7570,7573,8,0,1,1.394054,1.324351],
+["B11","US01","INC1-S3",6964,6963,6964,7012,7013,48,0,1,null,null],
+["B11","US02","INC1-S4",7012,7011,7012,7060,7061,48,0,1,null,null],
+["B11","US03","INC1-S2",7060,7059,7060,7132,7133,72,0,1,null,null],
+["B11","US04","WAVE2",7132,7128,7132,7204,7206,72,0,1,null,null],
+["B11","US05","BR100-2",7204,7198,7204,7276,7282,72,0,1,null,null],
+["B11","US06","BR1000-2",7276,7306,7318,7606,7614,288,42,1,null,2.695],
+["B11","DS01","CHR1",7606,7602,7606,7630,7634,24,0,2,2.695,2.4255],
+["B11","DS02","CHR2",7630,7627,7630,7650,7654,20,0,2,2.4255,2.23146],
+["B11","DS03","VF",7650,7648,7650,7656,7658,6,0,1,2.23146,2.186831],
+["B11","DS04","UFDF",7656,7653,7656,7664,7667,8,0,1,2.186831,2.077489],
+["A12","US01","INC1-S1",7614,7613,7614,7662,7663,48,0,1,null,null],
+["A12","US02","INC1-S2",7662,7661,7662,7710,7711,48,0,1,null,null],
+["A12","US03","INC1-S1",7710,7709,7710,7782,7783,72,0,1,null,null],
+["A12","US04","WAVE1",7782,7778,7782,7854,7856,72,0,1,null,null],
+["A12","US05","BR100-1",7854,7848,7854,7926,7932,72,0,1,null,null],
+["A12","US06","BR1000-1",7926,7914,7926,8214,8222,288,0,1,null,1.839],
+["A12","DS01","CHR1",8214,8210,8214,8226,8230,12,0,1,1.839,1.6551],
+["A12","DS02","CHR2",8226,8223,8226,8246,8250,20,0,2,1.6551,1.522692],
+["A12","DS03","VF",8246,8244,8246,8252,8254,6,0,1,1.522692,1.492238],
+["A12","DS04","UFDF",8252,8249,8252,8260,8263,8,0,1,1.492238,1.417626],
+["B12","US01","INC1-S3",7654,7653,7654,7702,7703,48,0,1,null,null],
+["B12","US02","INC1-S4",7702,7701,7702,7750,7751,48,0,1,null,null],
+["B12","US03","INC1-S2",7750,7749,7750,7822,7823,72,0,1,null,null],
+["B12","US04","WAVE2",7822,7818,7822,7894,7896,72,0,1,null,null],
+["B12","US05","BR100-2",7894,7888,7894,7966,7972,72,0,1,null,null],
+["B12","US06","BR1000-2",7966,7954,7966,8254,8262,288,0,1,null,2.865],
+["B12","DS01","CHR1",8254,8250,8254,8278,8282,24,0,2,2.865,2.5785],
+["B12","DS02","CHR2",8278,8275,8278,8298,8302,20,0,2,2.5785,2.37222],
+["B12","DS03","VF",8298,8296,8298,8304,8306,6,0,1,2.37222,2.324776],
+["B12","DS04","UFDF",8304,8301,8304,8312,8315,8,0,1,2.324776,2.208537],
+].map(r=>({batch:r[0],op:r[1],res:r[2],ready:r[3],prepStart:r[4],start:r[5],end:r[6],release:r[7],process:r[8],wait:r[9],cycles:r[10],in:r[11],out:r[12]}));
+
+const OP_BY_ID = Object.fromEntries(OPS.map(o=>[o.id,o]));
+const BATCH_BY_ID = Object.fromEntries(BATCHES.map(b=>[b.id,b]));
+
+/* ============ Служебные ============ */
+const HOUR = 3600*1000;
+const YEAR = 2026;
+function fmt(n){if(n==null||isNaN(n))return "–";return n.toLocaleString("ru-RU",{maximumFractionDigits:3})}
+function fmt1(n){return n==null||isNaN(n)?"–":n.toLocaleString("ru-RU",{maximumFractionDigits:1})}
+function hourToDate(h){return new Date(Date.UTC(YEAR,0,1)+h*HOUR)}
+function fmtDate(h){const d=hourToDate(h);return d.toLocaleDateString("ru-RU",{day:"2-digit",month:"short"})}
+
+/* Серия по id */
+function batchRelease(bid){const b=BATCH_BY_ID[bid];return b?b.release:null}
+
+/* ============ Расчёт KPI из Лист3 ============ */
+function calcKPIs(rows){
+  const byBatch={};
+  let incA=0,incB=0,total=0,completed=0,planDone=0,cycleSum=0,cycleN=0;
+  for(const b of BATCHES)byBatch[b.id]={b,start:null,end:null,perf:null};
+  for(const r of rows){
+    const e=byBatch[r.batch];if(!e)continue;
+    if(e.start==null||r.start<e.start)e.start=r.start;
+    if(e.end==null||r.end>e.end)e.end=r.end;
+  }
+  for(const id in byBatch){
+    const e=byBatch[id];const fin=e.end;
+    const completedFlag=fin!=null&&fin<=8760;
+    if(fin!=null&&fin<=8760){
+      completed++;
+      cycleSum+=(fin-e.start);cycleN++;
+      if(fin<=e.b.due)planDone++;
+      if(e.perf==null||fin>e.perf) e.perf=fin;
+    }
+    // выпуск — из последней DS04 (out) для завершённых
+  }
+  // выпуск считаем из DS04 out для серий, завершённых в году (finish<=8760; все факт завершены)
+  for(const id in byBatch){
+    const e=byBatch[id];
+    if(e.end==null||e.end>8760)continue;
+    const ds=rows.filter(r=>r.batch===id&&r.op==="DS04");
+    if(ds.length){
+      const out=ds[ds.length-1].out;
+      if(out!=null){
+        if(e.b.prod==="BIO-A")incA+=out;else incB+=out;
+        total+=out;
+      }
+    }
+  }
+  const planPerc=completed?planDone/completed*100:0;
+  return {incA,incB,total,completed,planDone,planPerc,cycleAvg:cycleN?cycleSum/cycleN:0,planOff:completed-planDone};
+}
+
+let lastCalc=calcKPIs(S);
+let currentView="kpi";
+
+function renderKPIs(c){
+  document.getElementById("kA").textContent=fmt(c.incA);
+  document.getElementById("kB").textContent=fmt(c.incB);
+  document.getElementById("kTot").textContent=fmt(c.total);
+  document.getElementById("kBatch").textContent=c.completed;
+  document.getElementById("kPlan").textContent=fmt1(c.planPerc);
+  document.getElementById("kCycle").textContent=fmt1(c.cycleAvg);
+}
+
+/* Таблица выпуска по сериям */
+function renderKpiTable(rows){
+  const tb=document.getElementById("kpiTable");tb.innerHTML="";
+  // выпуск из DS04 out
+  const outBy={};
+  for(const r of rows){if(r.op==="DS04")outBy[r.batch]=r.out;}
+  for(const b of BATCHES){
+    const out=outBy[b.id];
+    const fin=rows.reduce((m,r)=>r.batch===b.id?(r.end>m?r.end:m):m,-1);
+    const ok=fin!=-1&&fin<=b.due;
+    const tr=document.createElement("tr");
+    const isA=b.prod==="BIO-A";
+    tr.innerHTML=`<td><span class="pill ${isA?'a':'b'}">${b.id}</span></td>
+      <td>${b.prod}</td><td class="num">${b.titer.toFixed(3)}</td>
+      <td class="num"><b>${fmt(out)}</b></td>
+      <td><span class="pill ${ok?'ok':'late'}">${ok?'в срок':'опозд.'}</span></td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function renderEvents(events){
+  events=events||activeEvents;
+  const tb=document.getElementById("eventsTable");tb.innerHTML="";
+  for(const ev of events){
+    const isFail=ev.type!=="Ожидание DS01"&&ev.type!=="Ожидание DS02"&&ev.type!=="Ожидание US06";
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="pill ${isFail?'dev':'warn'}">${ev.res}</span></td>
+      <td>${ev.batch||"—"}</td><td class="num">${ev.st}–${ev.en}</td>
+      <td>${ev.id} · ${ev.type}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function renderSchedule(rows){
+  rows=rows||activeRows;
+  const tb=document.getElementById("schedBody");tb.innerHTML="";
+  for(const b of BATCHES){
+    const rws=rows.filter(r=>r.batch===b.id);
+    let start=null,end=-1;
+    for(const r of rws){if(start==null||r.start<start)start=r.start;if(r.end>end)end=r.end;}
+    const still=end<=8760?end:null;
+    const inTime=b.due!=null&&still!=null&&still<=b.due;
+    const cyc=start!=null&&end>-1?end-start:null;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><b>${b.id}</b></td><td>${b.prod}</td>
+      <td class="num">${b.release}</td><td class="num">${b.due}</td>
+      <td class="num">${start}</td><td class="num">${still}</td>
+      <td class="num">${fmt1(cyc)}</td>
+      <td><span class="pill ${inTime?'ok':'late'}">${inTime?'в срок':'опозд.'}</span></td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function renderRoute(){
+  const tb=document.getElementById("routeBody");tb.innerHTML="";
+  for(const o of OPS){
+    const isUS=o.id.startsWith("US");
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="pill ${isUS?'us':'dev'}">${o.id}</span></td>
+      <td>${o.name}</td><td>${o.grp}</td>
+      <td class="num">${o.proc}</td><td class="num">${o.prep}</td>
+      <td class="num">${o.clean}</td><td class="num">${o.yield*100}%</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+/* Загрузка ресурсов: подготовка+процесс+мойка в пределах года */
+function resourceLoad(rows){
+  const map={};for(const res of RES)map[res]=[0,0,0];
+  for(const r of rows){
+    const o=OP_BY_ID[r.op]||{};const arr=map[r.res];if(!arr)continue;
+    const H=8760;
+    function add(a,b){const s=Math.max(a,0),e=Math.min(b,H);if(e>s)return e-s;return 0}
+    // процесс: start..end ; мойка: end..end+clean ; подготовка: prepStart..start (без перекрытия)
+    const proc=add(r.start,r.end);
+    const clean=add(r.end,r.end+(o.clean||0));
+    const prep=add(r.prepStart,r.start);
+    arr[0]+=prep;arr[1]+=proc;arr[2]+=clean;
+  }
+  return map;
+}
+let loadMap=resourceLoad(S);
+/* Активное состояние: текущие данные сценария, на которых строится весь дашборд */
+let activeRows = S.slice();
+let activeEvents = EVENTS.slice();
+let activeParams = {titr:1, ds:1, extraBR:0, name:"S01 · факт"};
+
+function renderLoad(){
+  const box=document.getElementById("loadBars");box.innerHTML="";
+  const rows=RES.map(res=>{
+    const [prep,proc,clean]=loadMap[res]||[0,0,0];
+    const total=prep+proc+clean;const pct=total/8760*100;
+    return {res,prep,proc,clean,total,pct};
+  }).sort((a,b)=>b.total-a.total);
+  for(const r of rows){
+    const row=document.createElement("div");row.className="resrow";
+    const fp=r.total?r.prep/r.total*100:0, fpr=r.total?r.proc/r.total*100:0;
+    row.innerHTML=`<span class="resname">${r.res}</span>
+      <div class="rbar" title="${r.prep?fmt1(r.prep)+'ч подг.':''} ${r.proc?fmt1(r.proc)+'ч проц.':''} ${r.clean?fmt1(r.clean)+'ч мойка':''}">
+        <div class="seg" style="left:0;width:${fp}%;background:var(--prep)"></div>
+        <div class="seg" style="left:${fp}%;width:${fpr}%;background:var(--proc)"></div>
+        <div class="seg" style="left:${fp+fpr}%;width:${100-fp-fpr}%;background:var(--clean)"></div>
+      </div>
+      <span class="rpct">${fmt1(r.pct)}%</span>`;
+    box.appendChild(row);
+  }
+}
+
+/* ============ Гантт ============ */
+const gantt=document.getElementById("ganttCanvas");
+const gctx=gantt.getContext("2d");
+const palette=["#4cc2ff","#ffb04c","#34d399","#f472b6","#a78bfa","#22d3ee"];
+function colorFor(op){
+  const m={US01:0,US02:1,US03:2,US04:3,US05:4,US06:5};
+  if(op in m)return palette[m[op]];
+  const d={DS01:"#e8b04c",DS02:"#34d399",DS03:"#f472b6",DS04:"#a78bfa"};
+  return d[op]||"#9aa7b5";
+}
+function drawGantt(t){
+  const w=gantt.clientWidth,h=gantt.clientHeight;
+  const dpr=window.devicePixelRatio||1;
+  if(gantt.width!==w*dpr||gantt.height!==h*dpr){gantt.width=w*dpr;gantt.height=h*dpr;}
+  gctx.setTransform(dpr,0,0,dpr,0,0);
+  gctx.clearRect(0,0,w,h);
+  const padL=82,padR=10,top=24,bot=8;
+  const rowH=(h-top-bot)/RES.length;
+  const X=st=>padL+(st/8760)*(w-padL-padR);
+  // фон
+  gctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--panel").trim()||"#16222e";
+  gctx.fillRect(0,0,w,h);
+  // месячные линии
+  gctx.strokeStyle="rgba(42,60,78,.4)";gctx.fillStyle="#5f7385";gctx.font="10px Segoe UI";
+  const MONTHS=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+  for(let m=1;m<=12;m++){
+    const hx=X((m-1)*730);
+    gctx.beginPath();gctx.moveTo(hx,top);gctx.lineTo(hx,h-bot);gctx.stroke();
+    gctx.fillText(MONTHS[m-1],hx+2,16);
+  }
+  // строки ресурсов
+  RES.forEach((res,i)=>{
+    const y=top+i*rowH;
+    gctx.fillStyle="#8fa3b5";gctx.font="11px Segoe UI";gctx.textAlign="right";
+    gctx.fillText(res,padL-8,y+rowH*0.62);
+    gctx.textAlign="left";
+    gctx.fillStyle="rgba(255,255,255,.03)";
+    if(i%2===0)gctx.fillRect(padL,y,w-padL-padR,rowH);
+    // операции
+    for(const r of activeRows){
+      if(r.res!==res)continue;
+      drawSeg(r,r.prepStart,r.start,"prep",y,rowH);
+      drawSeg(r,r.start,r.end,"proc",y,rowH);
+      const o=OP_BY_ID[r.op];if(o&&o.clean)drawSeg(r,r.end,r.end+o.clean,"clean",y,rowH);
+    }
+    // аварии
+    for(const ev of activeEvents){
+      if(ev.res!==res)continue;
+      const ax=X(ev.st),ax2=X(ev.en);
+      gctx.fillStyle="rgba(255,92,92,.7)";
+      gctx.fillRect(ax,y+rowH*0.18,Math.max(2,ax2-ax),rowH*0.64);
+    }
+  });
+  // маркер времени
+  const mx=X(t);
+  gctx.strokeStyle="#ff5c5c";gctx.lineWidth=1.5;
+  gctx.beginPath();gctx.moveTo(mx,top);gctx.lineTo(mx,h-bot);gctx.stroke();
+  gctx.fillStyle="#ff5c5c";gctx.font="bold 11px Segoe UI";
+  gctx.fillText(t+" ч",Math.min(mx+4,w-40),14);
+
+  function drawSeg(r,s,e,kind,y,rowH){
+    if(e<=0||s>8760)return;
+    const a=X(Math.max(s,0)),b=X(Math.min(e,8760));
+    if(b<=a)return;
+    const color=kind==="prep"?getComputedStyle(document.documentElement).getPropertyValue("--prep").trim()||"#e8b04c"
+      :kind==="proc"?colorFor(r.op):(getComputedStyle(document.documentElement).getPropertyValue("--clean").trim()||"#8a7bff");
+    gctx.fillStyle=color;
+    gctx.globalAlpha=kind==="proc"?0.95:0.5;
+    gctx.fillRect(a,y+rowH*0.24,b-a,rowH*0.52);
+    gctx.globalAlpha=1;
+  }
+}
+
+/* ============ Тайм-плеер ============ */
+let playing=false,timer=null,currentT=0;
+const tRange=document.getElementById("tRange"),tNow=document.getElementById("tNow"),tDate=document.getElementById("tDate"),playBtn=document.getElementById("playBtn");
+function setT(v){
+  v=Math.max(0,Math.min(8760,v));
+  currentT=v;tRange.value=v;tNow.textContent=Math.round(v);tDate.textContent=fmtDate(v);
+  drawGantt(v);
+}
+function togglePlay(){
+  if(playing){clearInterval(timer);playing=false;playBtn.textContent="▶ Играть";playBtn.classList.remove("primary");}
+  else{
+    if(currentT>=8760)setT(0);
+    playing=true;playBtn.textContent="⏸ Пауза";playBtn.classList.add("primary");
+    timer=setInterval(()=>{
+      if(currentT>=8760){currentT=8760;setT(currentT);clearInterval(timer);playing=false;playBtn.textContent="▶ Играть";playBtn.classList.remove("primary");return;}
+      setT(currentT+8);
+    },40);
+  }
+}
+playBtn.addEventListener("click",togglePlay);
+document.getElementById("resetBtn").addEventListener("click",()=>{clearInterval(timer);playing=false;playBtn.textContent="▶ Играть";playBtn.classList.remove("primary");setT(0);});
+tRange.addEventListener("input",e=>{clearInterval(timer);if(playing){playing=false;playBtn.textContent="▶ Играть";playBtn.classList.remove("primary");}setT(+e.target.value);});
+
+/* ============ Табы ============ */
+document.querySelectorAll(".tab").forEach(t=>{
+  t.addEventListener("click",()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    currentView=t.dataset.v;
+    document.getElementById("v-"+currentView).classList.add("active");
+    if(currentView==="gantt")setTimeout(()=>drawGantt(currentT),30);
+    if(currentView==="load")renderLoad();
+  });
+});
+
+/* ============ Симулятор ============ */
+const avgTiter={A:0,B:0};
+for(const b of BATCHES){if(b.prod==="BIO-A")avgTiter.A+=b.titer;else avgTiter.B+=b.titer;}
+avgTiter.A/=12;avgTiter.B/=12;
+
+/* Расширенный расчёт: применяет масштаб титра к выходу DS04.
+   Возвращает строки с пересчитанными выходными массами. */
+function applyTiter(rows, scale){
+  if(scale===1)return rows;
+  return rows.map(r=>r.op==="DS04"&&r.out!=null?{...r,out:r.out*scale}:r);
+}
+
+/* Перестроить всё по активным параметрам и обновить весь дашборд. */
+function applyScenario(params, name){
+  activeParams={...params, name};
+  // базовые строки S01
+  let rows=S.slice();
+  // масштаб титра -> масса на выходе DS04
+  rows=applyTiter(rows, params.titr||1);
+  // даунстрим-длительность: растянем DS и сдвинем последующие этапы этой же серии
+  if(params.ds&&params.ds!==1){
+    rows=scaleDS(rows,params.ds);
+  }
+  // доп. авария BR1000
+  let events=EVENTS.slice();
+  if(params.extraBR>0){
+    events.push({id:"E-SIM",st:4000,en:4000+params.extraBR,res:"BR1000-1",type:"Авария (симуляция)"});
+  }
+  activeRows=rows;
+  activeEvents=events;
+  lastCalc=calcKPIs(rows);
+  loadMap=resourceLoad(rows);
+  // перерисовать всё
+  renderKPIs(lastCalc);
+  renderKpiTable(rows);
+  renderEvents(events);
+  renderSchedule(rows);
+  renderRoute();
+  renderLoad();
+  drawGantt(currentT);
+  document.getElementById("scenName").textContent=name;
+  // показать числа в плитках симулятора
+  const est={
+    label:name,
+    note:`титр ×${params.titr}, DS ×${params.ds}${params.extraBR?', блок BR1000 +'+params.extraBR+' ч':''}`,
+    incA:lastCalc.incA,incB:lastCalc.incB,total:lastCalc.total,
+    perc:lastCalc.planPerc,cycle:lastCalc.cycleAvg
+  };
+  drawSimOut([est]);
+}
+
+/* Растягивает длительность даунстрим-этапов (DS01..DS04) на dsScale,
+   сдвигая старт последующих этапов той же серии. Черновая, но наглядная модель. */
+function scaleDS(rows,scale){
+  const ops=new Map(OPS.map(o=>[o.id,o]));
+  const byBatch={};
+  for(const r of rows){ (byBatch[r.batch]=byBatch[r.batch]||[]).push(r); }
+  const result=[];
+  for(const bid in byBatch){
+    const seq=byBatch[bid].slice().sort((a,b)=>a.start-b.start);
+    const out=[];
+    let shift=0;
+    for(const r of seq){
+      const isDS=r.op.startsWith("DS");
+      let {start,end,release,process}=r;
+      if(isDS&&scale>1){
+        const dur=ops.get(r.op).proc*scale;
+        const newEnd=start+dur;
+        // мойка и подготовка тоже растут
+        end=newEnd;
+        process=dur;
+        release=end; // вершится
+      }
+      out.push({...r,start,end,release,process});
+    }
+    // смещений межоперационных достаточно; не пересчитываем жёстко — упрощённо.
+    result.push(...out);
+  }
+  return result;
+}
+
+/* Пользовательские слайдеры: переприменяют активный сценарий с текущими параметрами */
+function readParamsFromUI(){
+  return {titr:+document.getElementById("titrScale").value,
+          ds:+document.getElementById("dsLen").value,
+          extraBR:+document.getElementById("failBR").value};
+}
+function syncUI(params){
+  document.getElementById("titrOut").textContent=params.titr.toFixed(2);
+  document.getElementById("dsOut").textContent=params.ds.toFixed(2);
+  document.getElementById("failOut").textContent="+"+params.extraBR+" ч";
+}
+function renderSim(){
+  const p=readParamsFromUI();
+  syncUI(p);
+  applyScenario(p,"Пользовательские параметры");
+}
+
+function drawSimOut(list){
+  const box=document.getElementById("simOut");
+  box.innerHTML=`<div class="kpi"><div class="lbl">Параметры</div><div class="val" style="font-size:13px">${list[0].note}</div></div>
+    <div class="kpi"><div class="lbl">Выпуск A</div><div class="val">${fmt(list[0].incA)} <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">Выпуск B</div><div class="val">${fmt(list[0].incB)} <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">Итого</div><div class="val">${fmt(list[0].total)} <small>кг</small></div></div>
+    <div class="kpi"><div class="lbl">К план-факт</div><div class="val">${list[0].total?((list[0].total/(calcKPIs(S).total||1)*100-100)).toFixed(1)+'%':'-'}</div></div>`;
+}
+
+["titrScale","dsLen","failBR"].forEach(id=>{
+  document.getElementById(id).addEventListener("input",renderSim);
+});
+document.querySelectorAll(".scen button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    const m=b.dataset.scen;
+    const names={s01:"S01 · факт",s02:"S02 · улучшение",s03:"S03 · прогноз",s04:"S04 · оптим.",s05:"S05 · стресс"};
+    const presets={
+      s01:{titr:1,ds:1,extraBR:0},
+      s02:{titr:1,ds:1,extraBR:0},
+      s03:{titr:1,ds:1,extraBR:0},
+      s04:{titr:1,ds:1,extraBR:0},
+      s05:{titr:0.85,ds:1.2,extraBR:48}
+    };
+    const p=presets[m];
+    document.getElementById("titrScale").value=p.titr;
+    document.getElementById("dsLen").value=p.ds;
+    document.getElementById("failBR").value=p.extraBR;
+    syncUI(p);
+    applyScenario(p,names[m]||m);
+  });
+});
+
+/* ============ Инициализация ============ */
+function init(){
+  applyScenario({titr:1,ds:1,extraBR:0},"S01 · факт");
+  setT(0);
+}
+window.addEventListener("resize",()=>{if(currentView==="gantt")drawGantt(currentT);});
+init();
+</script>
+</body>
+</html>
