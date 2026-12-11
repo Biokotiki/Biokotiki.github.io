@@ -1107,13 +1107,19 @@ body.group-mode .wrap{padding-top:12px}
   <div class="card" style="margin-top:16px">
     <h2>Полномочия ролей <span class="tag">матрица доступа</span></h2>
     <div class="scroll"><table>
-      <thead><tr><th>Полномочие</th><th class="num">Гость</th><th class="num">Наблюдатель</th>
+      <thead><tr><th>Полномочие</th><th class="num">Наблюдатель</th>
         <th class="num">Аналитик</th><th class="num">Администратор</th></tr></thead>
       <tbody id="admPermsBody"></tbody>
     </table></div>
+    <div class="admform" style="margin-top:10px">
+      <button id="admPermsSave" class="primary" type="button">Сохранить полномочия</button>
+      <button id="admPermsReset" type="button">Сбросить к базовым</button>
+      <span id="admPermsMsg" class="metricnote" style="margin:0"></span>
+    </div>
     <div class="metricnote">
-      Полномочия заданы в коде (<b>ROLE_PERMS</b>) и применяются к интерфейсу: вкладки, сценарии,
-      журнал, управление учётками. Изменение матрицы — правка кода и публикация.
+      Отметьте галочки и нажмите «Сохранить» — права применятся сразу и запомнятся в этом браузере.
+      Для администратора три ключевых права (админ-панель, журнал, управление учётками) остаются всегда,
+      чтобы нельзя было закрыть себе доступ.
     </div>
   </div>
 </div>
@@ -1300,11 +1306,53 @@ const PERM_LABELS={
   edit_scenario:"Менять сценарии", view_admin:"Админ-панель",
   view_audit:"Журнал действий", manage_users:"Управление учётками"
 };
-const ROLE_PERMS={
+const DEFAULT_PERMS={
   viewer:["view_now","view_params","view_plan","view_process","view_protein","view_model","view_regulation"],
   analyst:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","view_regulation","edit_scenario"],
   admin:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","view_regulation","edit_scenario","view_admin","view_audit","manage_users"]
 };
+const PERMS_KEY="dd.perms";
+const PERM_VIEW={now:"view_now",plan:"view_plan",process:"view_process",protein:"view_protein",regulation:"view_regulation",admin:"view_admin"};
+function loadPerms(){
+  let saved={};try{saved=JSON.parse(localStorage.getItem(PERMS_KEY)||"{}");}catch(e){saved={};}
+  const out={};
+  for(const role in DEFAULT_PERMS){
+    let arr=Array.isArray(saved[role])?saved[role].slice():DEFAULT_PERMS[role].slice();
+    if(role==="admin"){
+      ["view_admin","manage_users","edit_scenario"].forEach(p=>{if(arr.indexOf(p)<0)arr.push(p);});
+    }
+    out[role]=arr;
+  }
+  return out;
+}
+let ROLE_PERMS=loadPerms();
+function savePerms(){
+  try{localStorage.setItem(PERMS_KEY,JSON.stringify(ROLE_PERMS));}catch(e){}
+}
+function resetPerms(){
+  ROLE_PERMS=JSON.parse(JSON.stringify(DEFAULT_PERMS));
+  savePerms();
+}
+function savePermsFromUI(){
+  const next={viewer:[],analyst:[],admin:[]};
+  document.querySelectorAll("#admPermsBody input[data-perm]").forEach(b=>{
+    if(b.checked&&next[b.dataset.role])next[b.dataset.role].push(b.dataset.perm);
+  });
+  ["view_admin","manage_users","edit_scenario"].forEach(p=>{if(next.admin.indexOf(p)<0)next.admin.push(p);});
+  ROLE_PERMS=next;
+  savePerms();
+  applyRole({u:currentUser,r:currentRole});
+  renderAdmin();
+  const m=document.getElementById("admPermsMsg");if(m)m.textContent="Сохранено — права применены.";
+  logAction("полномочия","матрица ролей обновлена");
+}
+function resetPermsFromUI(){
+  resetPerms();
+  applyRole({u:currentUser,r:currentRole});
+  renderAdmin();
+  const m=document.getElementById("admPermsMsg");if(m)m.textContent="Сброшено к базовым правам.";
+  logAction("полномочия","сброс к базовым");
+}
 function can(perm){return (ROLE_PERMS[currentRole]||[]).includes(perm);}
 
 async function sha256Hex(str){
@@ -1340,7 +1388,8 @@ function disableEditing(){
 function applyRole(session){
   const role=ROLES[session.r];
   currentUser=session.u; currentRole=session.r;
-  allowedViews=role.views.slice();
+  const ALL_VIEWS=["now","plan","process","protein","regulation","admin"];
+  allowedViews=ALL_VIEWS.filter(v=>((ROLE_PERMS[session.r]||[]).indexOf(PERM_VIEW[v]||"view_now")>=0));
   readOnly=!can("edit_scenario");
   document.body.classList.toggle("now-mode", currentView==="now");
   document.body.classList.toggle("group-mode", currentView!=="now");
@@ -1598,9 +1647,14 @@ function renderAdmin(){
   const permsBody=document.getElementById("admPermsBody");
   if(permsBody){
     const roles=["viewer","analyst","admin"];
+    const locked={"admin":["view_admin","manage_users","edit_scenario"]};
     permsBody.innerHTML=Object.keys(PERM_LABELS).map(p=>
       `<tr><td>${escHtml(PERM_LABELS[p])}</td>`+
-      roles.map(r=>`<td class="num">${(ROLE_PERMS[r]||[]).includes(p)?"✓":"—"}</td>`).join("")+
+      roles.map(r=>{
+        const lockedPerm=(locked[r]||[]).indexOf(p)>=0;
+        return `<td class="num"><input type="checkbox" data-perm="${p}" data-role="${r}"
+          ${(ROLE_PERMS[r]||[]).indexOf(p)>=0?"checked":""} ${lockedPerm?"disabled":""}></td>`;
+      }).join("")+
       `</tr>`).join("");
   }
 }
@@ -4430,6 +4484,10 @@ window.addEventListener("resize",()=>{if(currentView==="process")drawGantt(curre
 init();
 initModelUI();
 bootAuth();
+const _aps=document.getElementById("admPermsSave");
+if(_aps)_aps.addEventListener("click",()=>{if(!readOnly)savePermsFromUI();});
+const _apr=document.getElementById("admPermsReset");
+if(_apr)_apr.addEventListener("click",()=>{if(!readOnly)resetPermsFromUI();});
 </script>
 </body>
 </html>
