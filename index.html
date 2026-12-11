@@ -192,6 +192,15 @@ body.readonly .roNote{display:block}
 .protTable th{font-size:9.5px}
 .protSummary{cursor:pointer;color:var(--muted);font-size:11.5px;padding:4px 0;user-select:none}
 .protSummary:hover{color:var(--ink)}
+/* Рост клеток — крупная заметная карточка */
+.growthCard{border-color:rgba(76,194,255,.45);
+  box-shadow:0 0 0 1px rgba(76,194,255,.18),0 10px 34px rgba(0,0,0,.28);
+  background:linear-gradient(180deg,rgba(76,194,255,.06),transparent 45%),var(--panel)}
+#pane-live .live-growth,#pane-live .growthCard{grid-column:1/-1}
+.growthCard h2{font-size:17px;margin-bottom:10px}
+.growthCard .dateInput{font-size:13px;padding:6px 10px}
+.growthCard .dateChip{font-size:12.5px;padding:6px 11px}
+.growthCard .dateChip.peak{box-shadow:0 0 0 1px rgba(255,176,76,.25)}
 /* Добавление серий и открытая модель */
 .miniBtn{margin-left:auto;font-size:11.5px;padding:4px 10px;border-radius:8px}
 .dateInput{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
@@ -393,6 +402,18 @@ body.now-mode #mainHint{display:none}
 body.card-expanded::before{content:"";position:fixed;inset:0;background:rgba(4,10,16,.62);z-index:950}
 body.card-expanded{overflow:hidden}
 @media print{.expandBtn{display:none}}
+/* Акцент: «Рост клеток» — крупнее в правой колонке панели */
+#v-process #pane-live{grid-template-columns:1.05fr .95fr;grid-template-rows:minmax(0,2.5fr) minmax(0,1fr)}
+#v-process #pane-live>.live-main{grid-column:1;grid-row:1/-1;min-height:0}
+#v-process #pane-live>.live-growth{grid-column:2;grid-row:1;min-height:0}
+#v-process #pane-live>.live-log{grid-column:2;grid-row:2;min-height:0}
+#pane-live .growthCard{padding:12px 12px 10px;overflow:auto}
+#pane-live .growthCard .metricnote{font-size:11px}
+#pane-live #liveGrowth{flex:0 0 auto}
+#pane-live #liveGrowth svg{min-height:176px}
+#pane-live #liveDates{gap:6px;margin:2px 0 4px}
+#pane-live #liveDates .dateChip{padding:3px 8px;font-size:11px}
+#pane-live #liveDates .dateChip b{font-size:11.5px}
 </style>
 </head>
 <body class="locked">
@@ -646,14 +667,12 @@ body.card-expanded{overflow:hidden}
     </div>
   </div>
   <div class="cards">
-    <div class="card">
+    <div class="card growthCard">
       <h2>Рост клеток <span class="tag" id="growthTag">US06 · сутки 0</span></h2>
-      <div class="controls" style="margin-bottom:6px">
-        <label for="growthBatch" style="color:var(--muted);font-size:12px">Серия</label>
-        <select id="growthBatch" class="dateInput"></select>
-        <label for="liveStartDate" style="color:var(--muted);font-size:12px">Дата посева</label>
-        <input type="date" id="liveStartDate" class="dateInput">
-        <span class="metricnote" id="livePeakDate" style="margin:0"></span>
+      <div class="controls" style="margin-bottom:4px;gap:6px">
+        <select id="growthBatch" class="dateInput" style="max-width:132px"></select>
+        <input type="date" id="liveStartDate" class="dateInput" style="max-width:132px">
+        <span class="metricnote" id="livePeakDate" style="margin:0;display:none"></span>
       </div>
       <div class="dateRow" id="liveDates"></div>
       <div class="metricnote" id="growthModelNote" style="margin:-4px 0 8px"></div>
@@ -2410,29 +2429,35 @@ function liveGrowthSvg(){
     if(LIVE.t<cur.us06.start){age=0;label="US06 начнётся в "+fH(cur.us06.start);}
     else{age=Math.min(12,(LIVE.t-cur.us06.start)/24);label=(cur.id?cur.id+" · ":"")+"сутки "+age.toFixed(1);running=true;}
   }
-  const W=560,H=250,ML=48,MR=14,MT=18,MB=34;
+  const W=620,H=300,ML=56,MR=16,MT=24,MB=42;
   const X=d=>ML+(d/12)*(W-ML-MR), Y=n=>H-MB-(n/14)*(H-MT-MB);
   let curve="";
   for(let d=0;d<=12.0001;d+=0.25)curve+=(curve?" L ":"M ")+X(d).toFixed(1)+" "+Y(cellConc(d)).toFixed(1);
+  const area=curve+` L ${X(12).toFixed(1)} ${H-MB} L ${X(0).toFixed(1)} ${H-MB} Z`;
   let grid="";
   for(const d of [0,3,6,9,12]){
     grid+=`<line x1="${X(d).toFixed(1)}" y1="${MT}" x2="${X(d).toFixed(1)}" y2="${H-MB}" stroke="rgba(42,60,78,.5)"/>`;
-    grid+=`<text x="${X(d).toFixed(1)}" y="${H-MB+16}" text-anchor="middle" fill="#5f7385" font-size="10">${d}</text>`;
+    grid+=`<text x="${X(d).toFixed(1)}" y="${H-MB+20}" text-anchor="middle" fill="#5f7385" font-size="12">${d}</text>`;
   }
   for(const n of [0,3.5,7,10.5,14]){
-    grid+=`<text x="${ML-8}" y="${(Y(n)+3.5).toFixed(1)}" text-anchor="end" fill="#5f7385" font-size="9.5">${n}</text>`;
+    grid+=`<text x="${ML-10}" y="${(Y(n)+4).toFixed(1)}" text-anchor="end" fill="#5f7385" font-size="11">${n}</text>`;
     grid+=`<line x1="${ML}" y1="${Y(n).toFixed(1)}" x2="${W-MR}" y2="${Y(n).toFixed(1)}" stroke="rgba(42,60,78,.35)"/>`;
   }
   const px=X(age),py=Y(cellConc(age));
-  const point=running?`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" fill="#3ddc84" stroke="#16222e" stroke-width="2"/>
-    <text x="${Math.min(px+9,W-90).toFixed(1)}" y="${(py-9).toFixed(1)}" fill="#3ddc84" font-size="10.5" font-weight="700">${cellConc(age).toFixed(2)} млн/мл</text>`:"";
-  const peak=`<circle cx="${X(10).toFixed(1)}" cy="${Y(13.66875).toFixed(1)}" r="3.5" fill="#ffb04c"/>
-    <line x1="${X(10).toFixed(1)}" y1="${MT}" x2="${X(10).toFixed(1)}" y2="${H-MB}" stroke="rgba(255,176,76,.45)" stroke-dasharray="4 4"/>
-    <text x="${X(10).toFixed(1)}" y="${(Y(13.66875)-10).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="9.5">пик 13,67 · ${growthDate(10)}</text>`;
+  const point=running?`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6.5" fill="#3ddc84" stroke="#16222e" stroke-width="2.5"/>
+    <text x="${Math.min(px+11,W-140).toFixed(1)}" y="${(py-11).toFixed(1)}" fill="#3ddc84" font-size="13" font-weight="700">${cellConc(age).toFixed(2)} млн/мл</text>`:"";
+  const peak=`<circle cx="${X(10).toFixed(1)}" cy="${Y(13.66875).toFixed(1)}" r="5" fill="#ffb04c"/>
+    <line x1="${X(10).toFixed(1)}" y1="${MT}" x2="${X(10).toFixed(1)}" y2="${H-MB}" stroke="rgba(255,176,76,.5)" stroke-dasharray="5 5"/>
+    <text x="${X(10).toFixed(1)}" y="${(Y(13.66875)-14).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="11.5" font-weight="600">пик 13,67 · ${growthDate(10)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Кривая роста клеток">
-    <text x="${(ML+(W-ML-MR)/2).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#8fa3b5" font-size="10">сутки культуры в US06</text>
+    <defs><linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4cc2ff" stop-opacity=".30"/>
+      <stop offset="100%" stop-color="#4cc2ff" stop-opacity="0"/>
+    </linearGradient></defs>
+    <text x="${(ML+(W-ML-MR)/2).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#8fa3b5" font-size="11.5">сутки культуры в US06</text>
     ${grid}${peak}
-    <path d="${curve}" fill="none" stroke="#4cc2ff" stroke-width="2" opacity=".85"/>
+    <path d="${area}" fill="url(#gfill)"/>
+    <path d="${curve}" fill="none" stroke="#4cc2ff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
     ${point}</svg>`;
 }
 
@@ -3515,6 +3540,11 @@ function growthDate(day){
   d.setDate(d.getDate()+day);
   return d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"});
 }
+function growthDateShort(day){
+  const d=new Date(growthEffectiveStart()+"T00:00:00");
+  d.setDate(d.getDate()+day);
+  return d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit"});
+}
 function renderLivePeak(){
   const inp=document.getElementById("liveStartDate");
   if(!inp)return;
@@ -3536,9 +3566,9 @@ function renderLivePeak(){
   if(el)el.innerHTML=`Максимум роста: <b style="color:var(--b)">${growthDate(10)}</b> · сутки 10${note}`;
   const chips=document.getElementById("liveDates");
   if(chips)chips.innerHTML=
-    `<span class="dateChip">${growthBatchSel?growthBatchSel+" · ":""}Посев: <b>${growthDate(0)}</b></span>`+
-    `<span class="dateChip peak">Максимум: <b>${growthDate(10)}</b> · 13,669 млн/мл</span>`+
-    `<span class="dateChip">Конец: <b>${growthDate(12)}</b></span>`;
+    `<span class="dateChip" title="Дата посева">${growthBatchSel?growthBatchSel+" · ":""}Посев <b>${growthDateShort(0)}</b></span>`+
+    `<span class="dateChip peak" title="Максимум роста (сутки 10): ${growthDate(10)}">Пик <b>${growthDateShort(10)}</b> · 13,67</span>`+
+    `<span class="dateChip" title="Конец цикла: ${growthDate(12)}">Конец <b>${growthDateShort(12)}</b></span>`;
   const tb=document.getElementById("liveDayBody");
   if(tb){
     let n=0.1;
@@ -3559,13 +3589,10 @@ function renderGrowthModelNote(){
   if(!el)return;
   const list=growthBatchList();
   if(!growthBatchSel){
-    const extras=(typeof MODEL!=="undefined")?MODEL.batches.length:0;
-    const rules=(typeof MODEL!=="undefined")?MODEL.rules.length:0;
-    const params=(typeof paramFactors==="function")?Object.keys(paramFactors()).length:0;
-    el.innerHTML=`Сценарий: <b>${activeParams.name||"—"}</b> · серий ${list.length}${extras?` (+${extras} добавлено)`:""} · `+
-      `условий ${rules} · установок вне нормы ${params}. Выберите серию, чтобы увидеть её расчёт.`;
+    el.style.display="none";
     return;
   }
+  el.style.display="";
   const b=list.find(x=>x.id===growthBatchSel);
   if(!b){el.textContent="";return;}
   const row=(typeof activeRows!=="undefined"&&activeRows)?activeRows.find(r=>r.batch===b.id&&r.op==="US06"):null;
