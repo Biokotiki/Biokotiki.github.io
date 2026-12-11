@@ -456,18 +456,30 @@ body.now-mode #mainHint{display:none}
 #v-scenarios .modelgrid{grid-template-columns:1fr}
 #v-scenarios .modelJson{min-height:120px}
 
+/* ===== Регламент ===== */
+#v-regulation{grid-template-columns:1.1fr .9fr}
+#v-regulation .panel:first-child>.card:first-child{flex:0 0 auto}
+#v-regulation .card h2{font-size:13px}
+#v-regulation .riskrow{font-size:11.5px;padding:4px 0}
+#v-regulation details.card{flex:0 0 auto}
+#v-regulation .protTable{font-size:11px}
+#v-regulation .protTable th,#v-regulation .protTable td{padding:4px 5px}
+#v-regulation .metricnote{font-size:11px}
+@media(max-width:1100px){.regProcess th:last-child,.regProcess td:last-child{display:none}}
+@media(max-width:760px){#v-regulation{grid-template-columns:1fr;height:auto;min-height:0}}
+
 /* ===== Развернуть окно (План) ===== */
-#v-plan .card,#v-process .card{position:relative}
-#v-plan .card h2,#v-process .card h2{padding-right:34px}
+#v-plan .card,#v-process .card,#v-regulation .card{position:relative}
+#v-plan .card h2,#v-process .card h2,#v-regulation .card h2{padding-right:34px}
 .expandBtn{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;padding:0;
   display:flex;align-items:center;justify-content:center;border-radius:7px;
   background:var(--panel2);border:1px solid var(--line);color:var(--muted);
   font-size:14px;line-height:1;cursor:pointer}
 .expandBtn:hover{color:var(--ink);border-color:var(--a)}
-#v-plan .card.expanded,#v-process .card.expanded{position:fixed;inset:16px;z-index:960;background:var(--panel);
+#v-plan .card.expanded,#v-process .card.expanded,#v-regulation .card.expanded{position:fixed;inset:16px;z-index:960;background:var(--panel);
   border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 90px rgba(0,0,0,.6);
   overflow:auto;display:flex;flex-direction:column;padding:18px}
-#v-plan .card.expanded .scroll,#v-process .card.expanded .scroll{max-height:none;flex:1;overflow:auto}
+#v-plan .card.expanded .scroll,#v-process .card.expanded .scroll,#v-regulation .card.expanded .scroll{max-height:none;flex:1;overflow:auto}
 body.card-expanded::before{content:"";position:fixed;inset:0;background:rgba(4,10,16,.62);z-index:950}
 body.card-expanded{overflow:hidden}
 body.group-mode .sub,
@@ -618,7 +630,7 @@ body.group-mode .wrap{padding-top:12px}
       </table></div>
     </div>
     <div class="card">
-      <h2>События и отклонения <span class="tag">аварии · ожидания</span></h2>
+      <h2>События и отклонения <span class="tag">простои · задержки</span></h2>
       <div class="scroll"><table>
         <thead><tr><th>Объект</th><th>Серия</th><th class="num">часы</th><th>Тип</th></tr></thead>
         <tbody id="eventsTable"></tbody>
@@ -676,7 +688,7 @@ body.group-mode .wrap{padding-top:12px}
       <span><i class="dot" style="background:var(--prep)"></i> Подготовка</span>
       <span><i class="dot" style="background:var(--proc)"></i> Процесс</span>
       <span><i class="dot" style="background:var(--clean)"></i> Мойка</span>
-      <span><i class="dot" style="background:var(--warn)"></i> Авария</span>
+      <span><i class="dot" style="background:var(--warn)"></i> Простой (отклонение)</span>
       <span id="baseLegend" hidden><i class="dot" style="background:transparent;border:1px solid #8fa3b5"></i> База S01</span>
       <span id="shiftLegend" hidden><i class="dot" style="background:var(--ok)"></i> Сдвинуто сценарием</span>
       <span style="margin-left:auto;color:var(--dim)">Красный маркер — положение t</span>
@@ -944,6 +956,97 @@ body.group-mode .wrap{padding-top:12px}
   </div>
 </div>
 
+<!-- Regulation -->
+<div class="view group" id="v-regulation">
+  <div class="panel">
+    <div class="card">
+      <h2>Продукт <span class="tag">drug substance</span></h2>
+      <div class="metricnote" style="margin:0 0 6px">
+        <b>BIO-A / BIO-B</b> — рекомбинантные моноклональные антитела (учебная модель).
+        Субстанция (DS) → лекарственная форма (DP): раствор для инъекций.
+      </div>
+      <div class="riskrow"><span>Серии</span><b>24 · 12 A + 12 B</b></div>
+      <div class="riskrow"><span>Средний титр</span><b>A 1,991 · B 3,171 г/л</b></div>
+      <div class="riskrow"><span>Выход очистки</span><b>77,1 %</b></div>
+      <div class="riskrow"><span>Горизонт</span><b>8760 ч</b></div>
+      <div class="riskrow"><span>CQA (учебно)</span><b>титр · чистота · агрегаты · стерильность</b></div>
+    </div>
+    <div class="card">
+      <h2>Технологический регламент <span class="tag">10 стадий</span></h2>
+      <div class="scroll"><table class="protTable regProcess">
+        <thead><tr><th>Стадия</th><th>Операция</th><th>Оборудование</th><th>CPP</th><th>IPC</th><th>Ссылка</th></tr></thead>
+        <tbody>
+          <tr><td><b>US01</b></td><td>Посев, колба 125 мл</td><td>INC1-S1…S4</td><td>T 36,5–37,5 °C</td><td>концентрация, жизнеспособность</td><td>ICH Q7, Q11</td></tr>
+          <tr><td><b>US02</b></td><td>Колба 500 мл</td><td>INC1</td><td>T, pH 6,8–7,2</td><td>жизнеспособность, контаминация</td><td>ICH Q7, Q11</td></tr>
+          <tr><td><b>US03</b></td><td>Колба 2000 мл</td><td>INC1</td><td>T, pH, DO</td><td>клеточная плотность</td><td>ICH Q11</td></tr>
+          <tr><td><b>US04</b></td><td>Волновой биореактор</td><td>WAVE1/2</td><td>T, pH, DO 30–60 %</td><td>рост, метаболиты</td><td>ISPE Vol.6</td></tr>
+          <tr><td><b>US05</b></td><td>Биореактор 100 л</td><td>BR100-1/2</td><td>T, pH, DO, пеногашение</td><td>титр, жизнеспособность</td><td>ICH Q11, ISPE</td></tr>
+          <tr><td><b>US06</b></td><td>Биореактор 1000 л</td><td>BR1000-1/2</td><td>T, pH, DO, 288 ч</td><td>титр, микробиология</td><td>ICH Q11, Annex 1</td></tr>
+          <tr><td><b>DS01</b></td><td>Хроматография I</td><td>CHR1 · 2,011 кг/цикл</td><td>T 4–8 °C, P 0,1–0,3 МПа</td><td>A280, SEC, выход</td><td>ICH Q6B, Q5A</td></tr>
+          <tr><td><b>DS02</b></td><td>Хроматография II</td><td>CHR2 · 1,414 кг/цикл</td><td>T 4–8 °C, P</td><td>чистота, агрегаты</td><td>ICH Q6B</td></tr>
+          <tr><td><b>DS03</b></td><td>Вирусная фильтрация</td><td>VF</td><td>T 4–8 °C, P 0,05–0,4 МПа</td><td>лог-редукция вирусов</td><td>ICH Q5A</td></tr>
+          <tr><td><b>DS04</b></td><td>Конц./диафильтрация</td><td>UFDF</td><td>T 4–8 °C, P, MWCO</td><td>концентрация, буфер, агрегаты</td><td>ICH Q6B, Q8</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <details class="card">
+      <summary>Глоссарий RU / EN</summary>
+      <div class="metricnote" style="margin-top:8px">
+        культивирование — upstream; выделение и очистка — downstream; серия — batch;
+        CPP — критический параметр процесса; CQA — критический показатель качества;
+        IPC — внутрипроцессный контроль; DS — субстанция; DP — готовая форма;
+        отклонение — deviation; CAPA — корректирующие и предупреждающие действия;
+        квалификация — DQ/IQ/OQ/PQ; валидация — validation; ALCOA+ — целостность данных.
+      </div>
+    </details>
+  </div>
+
+  <div class="panel">
+    <div class="card">
+      <h2>Нормативная база <span class="tag">ICH · ISPE · GMP</span></h2>
+      <div class="scroll"><table class="protTable">
+        <thead><tr><th>Документ</th><th>Область</th><th>Применение</th></tr></thead>
+        <tbody>
+          <tr><td><b>ICH Q7</b></td><td>GMP для АФС</td><td>серии, оборудование, отклонения, документация</td></tr>
+          <tr><td><b>ICH Q8(R2)</b></td><td>разработка, QbD</td><td>CPP/CQA, дизайн-пространство</td></tr>
+          <tr><td><b>ICH Q9(R1)</b></td><td>риск-менеджмент</td><td>риск-индекс, FMEA, приоритизация</td></tr>
+          <tr><td><b>ICH Q10</b></td><td>фармацевтическая СК</td><td>CAPA, change control, обзоры</td></tr>
+          <tr><td><b>ICH Q11</b></td><td>разработка DS</td><td>стадии, контроль, обоснование</td></tr>
+          <tr><td><b>ICH Q6B</b></td><td>спецификации биопродуктов</td><td>CQA, методы, критерии</td></tr>
+          <tr><td><b>ICH Q5A</b></td><td>вирусная безопасность</td><td>DS03, лог-редукция</td></tr>
+          <tr><td><b>ISPE Vol.6</b></td><td>биопроизводство</td><td>планировка, потоки, зоны</td></tr>
+          <tr><td><b>ISPE GAMP 5</b></td><td>компьютеризированные системы</td><td>доступ, аудит, валидация ПО</td></tr>
+          <tr><td><b>EU GMP Annex 1</b></td><td>стерильные продукты</td><td>асептика, среда, персонал</td></tr>
+          <tr><td><b>EU GMP Annex 11</b></td><td>ИТ-системы</td><td>роли, аудит-трейл, подпись</td></tr>
+          <tr><td><b>EU GMP Annex 15</b></td><td>квалификация и валидация</td><td>DQ/IQ/OQ/PQ, PV</td></tr>
+          <tr><td><b>21 CFR Part 11</b></td><td>электронные записи</td><td>аудит, подпись, контроль доступа</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>Соответствие и пробелы <span class="tag">gap-анализ</span></h2>
+      <div class="scroll"><table class="protTable">
+        <thead><tr><th>Элемент</th><th>Статус</th><th>Комментарий</th></tr></thead>
+        <tbody>
+          <tr><td>Роли и права доступа</td><td><span class="pill ok">есть</span></td><td>гость / наблюдатель / аналитик / админ</td></tr>
+          <tr><td>Журнал действий</td><td><span class="pill ok">есть</span></td><td>кто, когда, что; демо-канал</td></tr>
+          <tr><td>Параметры с диапазонами</td><td><span class="pill ok">есть</span></td><td>T, pH, DO, давление; вне нормы — флаг</td></tr>
+          <tr><td>Отклонения и риски</td><td><span class="pill ok">есть</span></td><td>простои, ожидания, опоздания</td></tr>
+          <tr><td>Электронная подпись</td><td><span class="pill late">нет</span></td><td>нужен 21 CFR Part 11 / Annex 11</td></tr>
+          <tr><td>Валидация ПО (CSV)</td><td><span class="pill late">нет</span></td><td>учебная модель, GAMP 5 не применялся</td></tr>
+          <tr><td>CAPA и change control</td><td><span class="pill dev">частично</span></td><td>сценарии и модель, без формальных записей</td></tr>
+          <tr><td>Batch record / прослеживаемость</td><td><span class="pill dev">частично</span></td><td>расписание и маршрут, без подписей</td></tr>
+          <tr><td>Очистка и валидация очистки</td><td><span class="pill dev">частично</span></td><td>учтены часы мойки, без отбора проб</td></tr>
+          <tr><td>ALCOA+ целостность данных</td><td><span class="pill dev">частично</span></td><td>аудит есть, подписи и неизменяемость — нет</td></tr>
+        </tbody>
+      </table></div>
+      <div class="metricnote">
+        Учебная модель. Не является GMP-валидированной системой и не заменяет регистрационное досье.
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Admin -->
 <div class="view" id="v-admin">
   <div class="card">
@@ -1125,6 +1228,7 @@ body.group-mode .wrap{padding-top:12px}
     '<div class="tab" data-v="plan">План</div>'+
     '<div class="tab" data-v="process">Процесс</div>'+
     '<div class="tab" data-v="protein">Белки</div>'+
+    '<div class="tab" data-v="regulation">Регламент</div>'+
     '<div class="tab" data-v="admin">Админ</div>';
 
   document.querySelectorAll(".proc-btn").forEach(b=>{
@@ -1141,14 +1245,14 @@ body.group-mode .wrap{padding-top:12px}
   });
 
   const closeExpanded=()=>{
-    document.querySelectorAll("#v-plan .card.expanded, #v-process .card.expanded").forEach(c=>{
+    document.querySelectorAll("#v-plan .card.expanded, #v-process .card.expanded, #v-regulation .card.expanded").forEach(c=>{
       c.classList.remove("expanded");
       const btn=c.querySelector(".expandBtn");
       if(btn){btn.textContent="⤢";btn.title="Развернуть";}
     });
     document.body.classList.remove("card-expanded");
   };
-  document.querySelectorAll("#v-plan .card, #v-process .card").forEach(card=>{
+  document.querySelectorAll("#v-plan .card, #v-process .card, #v-regulation .card").forEach(card=>{
     const btn=document.createElement("button");
     btn.type="button";btn.className="expandBtn";btn.title="Развернуть";btn.textContent="⤢";
     btn.addEventListener("click",e=>{
@@ -1166,7 +1270,7 @@ body.group-mode .wrap{padding-top:12px}
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeExpanded();});
   document.addEventListener("click",e=>{
     if(!document.body.classList.contains("card-expanded"))return;
-    if(e.target.closest("#v-plan .card.expanded")||e.target.closest("#v-process .card.expanded")||e.target.closest(".expandBtn"))return;
+    if(e.target.closest("#v-plan .card.expanded")||e.target.closest("#v-process .card.expanded")||e.target.closest("#v-regulation .card.expanded")||e.target.closest(".expandBtn"))return;
     closeExpanded();
   });
 })();
@@ -1174,10 +1278,10 @@ body.group-mode .wrap{padding-top:12px}
 /* ================= ДОСТУП ================= */
 /* Уровни: что видит каждая роль. */
 const ROLES={
-  guest:{name:"Гость",cls:"guest",views:["now","plan","process","protein"],ro:true},
-  viewer:{name:"Наблюдатель",cls:"viewer",views:["now","plan","process","protein"],ro:true},
-  analyst:{name:"Аналитик",cls:"analyst",views:["now","plan","process","protein"],ro:false},
-  admin:{name:"Администратор",cls:"admin",views:["now","plan","process","protein","admin"],ro:false}
+  guest:{name:"Гость",cls:"guest",views:["now","plan","process","protein","regulation"],ro:true},
+  viewer:{name:"Наблюдатель",cls:"viewer",views:["now","plan","process","protein","regulation"],ro:true},
+  analyst:{name:"Аналитик",cls:"analyst",views:["now","plan","process","protein","regulation"],ro:false},
+  admin:{name:"Администратор",cls:"admin",views:["now","plan","process","protein","regulation","admin"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -1194,14 +1298,15 @@ const PERM_LABELS={
   view_now:"Дашборд «Сейчас»", view_params:"Параметры оборудования", edit_params:"Вносить параметры",
   view_plan:"План (сводка, расписание, загрузка)", view_process:"Процесс (диаграммы, рост, модель)",
   view_protein:"Белки", view_model:"Модель (условия и варианты)",
+  view_regulation:"Регламент и качество",
   edit_scenario:"Менять сценарии", view_admin:"Админ-панель",
   view_audit:"Журнал действий", manage_users:"Управление учётками"
 };
 const ROLE_PERMS={
-  guest:["view_now","view_params","view_plan","view_process","view_protein"],
-  viewer:["view_now","view_params","view_plan","view_process","view_protein","view_model"],
-  analyst:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","edit_scenario"],
-  admin:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","edit_scenario","view_admin","view_audit","manage_users"]
+  guest:["view_now","view_params","view_plan","view_process","view_protein","view_regulation"],
+  viewer:["view_now","view_params","view_plan","view_process","view_protein","view_model","view_regulation"],
+  analyst:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","view_regulation","edit_scenario"],
+  admin:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","view_regulation","edit_scenario","view_admin","view_audit","manage_users"]
 };
 function can(perm){return (ROLE_PERMS[currentRole]||[]).includes(perm);}
 
@@ -1945,10 +2050,11 @@ function renderEvents(events){
   const tb=document.getElementById("eventsTable");tb.innerHTML="";
   for(const ev of events){
     const isFail=ev.type!=="Ожидание DS01"&&ev.type!=="Ожидание DS02"&&ev.type!=="Ожидание US06";
+    const typeText=String(ev.type).replace("Авария","Незапланированный простой").replace("Ожидание","Задержка");
     const tr=document.createElement("tr");
     tr.innerHTML=`<td><span class="pill ${isFail?'dev':'warn'}">${ev.res}</span></td>
       <td>${ev.batch||"—"}</td><td class="num">${ev.st}–${ev.en}</td>
-      <td>${ev.id} · ${ev.type}</td>`;
+      <td>${ev.id} · ${typeText}</td>`;
     tb.appendChild(tr);
   }
 }
@@ -2680,7 +2786,7 @@ function livePaint(force){
     {l:"Всего клеток",v:Math.round(conc*1000).toLocaleString("ru-RU")+" млрд"},
     {l:"След. запуск",v:planTxt,c:"var(--b)"},
     {l:"Очистка",v:busy?"занята до "+Math.round(LIVE.downFree)+" ч":"свободна",c:busy?"var(--warn)":"var(--ok)"},
-    {l:"Аварии",v:failN?failN+" · "+Math.round(failH)+" ч":"нет",c:failN?"var(--warn)":"var(--ok)"}
+    {l:"Простои",v:failN?failN+" · "+Math.round(failH)+" ч":"нет",c:failN?"var(--warn)":"var(--ok)"}
   ].map(x=>`<div class="kpi"><div class="lbl">${x.l}</div><div class="val" style="font-size:16px${x.c?",color:"+x.c:""}">${x.v}</div></div>`).join("");
 
   document.getElementById("liveLanes").innerHTML=liveLanesSvg();
@@ -3178,7 +3284,7 @@ function renderNow(){
   const riskEl=document.getElementById("nowRisk");
   riskEl.textContent=idx;
   riskEl.style.color=lvl[1];
-  document.getElementById("nowRiskNote").textContent=lvl[0]+" · аварии, ожидания, опоздания";
+  document.getElementById("nowRiskNote").textContent=lvl[0]+" · простои, задержки, опоздания";
 
   const opsBody=document.getElementById("nowOps");
   opsBody.innerHTML=active.length?active.sort((a,b)=>a.end-b.end).map(r=>{
@@ -3217,8 +3323,8 @@ function renderNow(){
     return {r,pct:(p+pr+c)/8760*100};
   }).sort((a,b)=>b.pct-a.pct).slice(0,3);
   document.getElementById("nowRisks").innerHTML=
-    `<div class="riskrow"><span>Аварии оборудования</span><b>${fails.length} · ${Math.round(failH)} ч</b></div>`+
-    `<div class="riskrow"><span>Ожидания сырья</span><b>${waits.length} · макс ${Math.round(maxWait)} ч</b></div>`+
+    `<div class="riskrow"><span>Незапланированные простои</span><b>${fails.length} · ${Math.round(failH)} ч</b></div>`+
+    `<div class="riskrow"><span>Задержки и ожидания</span><b>${waits.length} · макс ${Math.round(maxWait)} ч</b></div>`+
     `<div class="riskrow"><span>Серии вне срока</span><b>${k.planOff} из ${activeBatches.length}</b></div>`+
     `<div class="riskrow"><span>Пик загрузки</span><b>${top.map(x=>x.r+" "+x.pct.toFixed(0)+"%").join(" · ")}</b></div>`+
     `<div class="metricnote">${k.planOff||waits.length
@@ -3726,13 +3832,13 @@ function catIssues(){
   const waits=(activeEvents||[]).filter(e=>/Ожидание/.test(e.type));
   if(waits.length){
     const max=Math.max(...waits.map(e=>e.en-e.st));
-    out.push({sev:"warn",title:"Ожидания очистки",
+    out.push({sev:"warn",title:"Задержки очистки",
       detail:waits.length+" · макс "+Math.round(max)+" ч",go:"process"});
   }
   const fails=(activeEvents||[]).filter(e=>/Авария/.test(e.type));
   if(fails.length){
     const h=fails.reduce((a,e)=>a+(e.en-e.st),0);
-    out.push({sev:"warn",title:"Аварии в плане",
+    out.push({sev:"warn",title:"Незапланированные простои",
       detail:fails.length+" · "+Math.round(h)+" ч",go:"process"});
   }
   if(typeof activeDelta!=="undefined"&&activeDelta&&activeDelta.maxShift>0){
