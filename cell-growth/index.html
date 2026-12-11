@@ -37,6 +37,15 @@ h1{font-size:22px;margin:0 0 4px;font-weight:650}
 .kpi.grow .val{color:var(--ok)}
 .kpi.decl .val{color:var(--warn)}
 .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.dateInput{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  padding:6px 10px;font:inherit;font-size:12.5px}
+.dateInput:focus{outline:none;border-color:var(--a)}
+.dateRow{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:12.5px}
+.dateChip{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:8px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.dateChip b{color:var(--ink)}
+.dateChip.peak{border-color:rgba(255,176,76,.5);color:var(--b)}
+.dateChip.peak b{color:var(--b)}
 button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit}
 button:hover{border-color:var(--a)}
 button.on{background:rgba(76,194,255,.16);border-color:var(--a);color:var(--a);font-weight:600}
@@ -85,9 +94,12 @@ footer{margin-top:24px;color:var(--dim);font-size:11.5px;border-top:1px solid va
 <div class="card">
   <h2>Динамика численности <span class="tag">млн/мл по суткам</span></h2>
   <div class="controls">
+    <label for="startDate" style="color:var(--muted);font-size:12.5px">Дата посева</label>
+    <input type="date" id="startDate" class="dateInput">
     <button id="btnLin" class="on" type="button">Линейная шкала</button>
     <button id="btnLog" type="button">Логарифмическая</button>
   </div>
+  <div class="dateRow" id="dateRow"></div>
   <div class="chartbox" id="chart"></div>
   <div class="legend">
     <span><i class="sw" style="background:rgba(76,194,255,.22)"></i> Рост ×2/сут</span>
@@ -101,7 +113,7 @@ footer{margin-top:24px;color:var(--dim);font-size:11.5px;border-top:1px solid va
   <div style="overflow:auto;max-height:520px">
     <table>
       <thead><tr>
-        <th>Сутки</th><th>Фаза</th><th class="num">Коэффициент</th>
+        <th>Сутки</th><th>Дата</th><th>Фаза</th><th class="num">Коэффициент</th>
         <th class="num">Численность, млн/мл</th><th class="num">Жизнеспособные, млн/мл</th>
       </tr></thead>
       <tbody id="tbody"></tbody>
@@ -177,6 +189,17 @@ function buildSeries(){
 const DATA=buildSeries();
 const peak=DATA.reduce((m,d)=>d.n>m.n?d:m,DATA[0]);
 const last=DATA[DATA.length-1];
+
+/* ===== Дата посева (нужна диаграмме до первой отрисовки) ===== */
+const START_KEY="dd.growth.start";
+function isoToday(){
+  const d=new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function readStart(){try{return localStorage.getItem(START_KEY)||isoToday();}catch(e){return isoToday();}}
+function addDays(iso,days){const d=new Date(iso+"T00:00:00");d.setDate(d.getDate()+days);return d;}
+function fmtD(d){return d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"});}
+let growthStart=readStart();
 
 /* ===== Форматирование ===== */
 const nf=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:3});
@@ -260,9 +283,13 @@ function chart(){
 
   // подписи пика и финиша
   const px=X(peak.day),py=Y(peak.n),lx=X(last.day),ly=Y(last.n);
+  const peakDate=fmtD(addDays(growthStart,peak.day));
   const labels=`
     <text x="${px.toFixed(1)}" y="${(py-12).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="11" font-weight="600">пик ${f3(peak.n)}</text>
-    <text x="${(lx-6).toFixed(1)}" y="${(ly+18).toFixed(1)}" text-anchor="end" fill="#ff5c5c" font-size="11" font-weight="600">финиш ${f3(last.n)}</text>`;
+    <text x="${(lx-6).toFixed(1)}" y="${(ly+18).toFixed(1)}" text-anchor="end" fill="#ff5c5c" font-size="11" font-weight="600">финиш ${f3(last.n)}</text>`+
+    `<line x1="${px.toFixed(1)}" y1="${MT}" x2="${px.toFixed(1)}" y2="${H-MB}" stroke="rgba(255,176,76,.5)" stroke-dasharray="4 4"/>
+     <text x="${px.toFixed(1)}" y="${MT+11}" text-anchor="middle" fill="#ffb04c" font-size="10" font-weight="600">${peakDate}</text>
+     <text x="${(X(0)+4).toFixed(1)}" y="${MT+11}" fill="#4cc2ff" font-size="9.5">${fmtD(addDays(growthStart,0))}</text>`;
 
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Динамика численности клеток по суткам">
     <defs>
@@ -286,13 +313,24 @@ document.getElementById("btnLog").addEventListener("click",()=>{
 });
 render();
 
+/* ===== Дата посева и дата максимума ===== */
+function renderDateRow(){
+  const box=document.getElementById("dateRow");if(!box)return;
+  const peakD=addDays(growthStart,peak.day), endD=addDays(growthStart,last.day);
+  box.innerHTML=
+    `<span class="dateChip">Посев: <b>${fmtD(addDays(growthStart,0))}</b> · сутки 0</span>`+
+    `<span class="dateChip peak">Максимум роста: <b>${fmtD(peakD)}</b> · сутки ${peak.day} · ${f3(peak.n)} млн/мл</span>`+
+    `<span class="dateChip">Конец цикла: <b>${fmtD(endD)}</b> · сутки ${last.day}</span>`;
+}
+
 /* ===== Таблица по суткам ===== */
-(function table(){
+function renderTable(){
   const pill={grow:"a",slow:"a",decline:"w",inoc:"g"};
   document.getElementById("tbody").innerHTML=DATA.map(d=>{
     const factor=d.factor==null?"—":(d.sign==="÷"?"÷ "+f2(1/d.factor):"× "+f2(d.factor));
     return `<tr>
       <td><b>${d.day}</b></td>
+      <td>${fmtD(addDays(growthStart,d.day))}</td>
       <td><span class="pill ${pill[d.kind]}">${d.name}</span></td>
       <td class="num">${factor}</td>
       <td class="num"><b>${f3(d.n)}</b></td>
@@ -300,7 +338,14 @@ render();
     </tr>`;
   }).join("");
   document.getElementById("tblTag").textContent=DATA.length+" точек";
-})();
+}
+document.getElementById("startDate").value=growthStart;
+document.getElementById("startDate").addEventListener("change",e=>{
+  growthStart=e.target.value||isoToday();
+  try{localStorage.setItem(START_KEY,growthStart);}catch(err){}
+  renderDateRow();render();renderTable();
+});
+renderDateRow();renderTable();
 </script>
 </body>
 </html>
