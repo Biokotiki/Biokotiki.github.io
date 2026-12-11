@@ -195,6 +195,12 @@ body.readonly .roNote{display:block}
 .dateInput{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
   padding:5px 9px;font:inherit;font-size:12.5px}
 .dateInput:focus{outline:none;border-color:var(--a)}
+.dateRow{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 8px;font-size:12px}
+.dateChip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.dateChip b{color:var(--ink)}
+.dateChip.peak{border-color:rgba(255,176,76,.5);color:var(--b)}
+.dateChip.peak b{color:var(--b)}
 .batchForm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:10px;
   background:var(--panel2);border:1px solid var(--line);border-radius:10px}
 .batchForm[hidden]{display:none}
@@ -395,7 +401,6 @@ body.card-expanded{overflow:hidden}
     <span class="chip">Горизонт <b>8760 ч</b></span>
     <span class="chip" id="whoChip" hidden>Вы: <b id="whoUser">—</b> · <span class="lvl" id="whoRole">—</span></span>
     <button id="logoutBtn" type="button" hidden>Выйти</button>
-    <a class="chip link" href="cell-growth/index.html">🧫 Рост клеток</a>
   </div>
 </header>
 
@@ -619,12 +624,23 @@ body.card-expanded{overflow:hidden}
   <div class="cards">
     <div class="card">
       <h2>Рост клеток <span class="tag" id="growthTag">US06 · сутки 0</span></h2>
-      <div class="controls" style="margin-bottom:8px">
+      <div class="controls" style="margin-bottom:6px">
         <label for="liveStartDate" style="color:var(--muted);font-size:12px">Дата посева</label>
         <input type="date" id="liveStartDate" class="dateInput">
         <span class="metricnote" id="livePeakDate" style="margin:0"></span>
       </div>
+      <div class="dateRow" id="liveDates"></div>
       <div class="liveLanes" id="liveGrowth"></div>
+      <details style="margin-top:8px">
+        <summary style="cursor:pointer;color:var(--muted);font-size:12px">Расчёт по суткам с датами</summary>
+        <div class="scroll" style="max-height:230px;margin-top:8px">
+          <table class="protTable">
+            <thead><tr><th>Сутки</th><th>Дата</th><th>Фаза</th>
+              <th class="num">млн/мл</th><th class="num">Жизнеспособные</th></tr></thead>
+            <tbody id="liveDayBody"></tbody>
+          </table>
+        </div>
+      </details>
     </div>
     <div class="card">
       <h2>Журнал событий <span class="tag">старты · переходы · ожидания</span></h2>
@@ -2371,7 +2387,8 @@ function liveGrowthSvg(){
   const point=running?`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" fill="#3ddc84" stroke="#16222e" stroke-width="2"/>
     <text x="${Math.min(px+9,W-90).toFixed(1)}" y="${(py-9).toFixed(1)}" fill="#3ddc84" font-size="10.5" font-weight="700">${cellConc(age).toFixed(2)} млн/мл</text>`:"";
   const peak=`<circle cx="${X(10).toFixed(1)}" cy="${Y(13.66875).toFixed(1)}" r="3.5" fill="#ffb04c"/>
-    <text x="${X(10).toFixed(1)}" y="${(Y(13.66875)-10).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="9.5">пик 13,67</text>`;
+    <line x1="${X(10).toFixed(1)}" y1="${MT}" x2="${X(10).toFixed(1)}" y2="${H-MB}" stroke="rgba(255,176,76,.45)" stroke-dasharray="4 4"/>
+    <text x="${X(10).toFixed(1)}" y="${(Y(13.66875)-10).toFixed(1)}" text-anchor="middle" fill="#ffb04c" font-size="9.5">пик 13,67 · ${growthDate(10)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Кривая роста клеток">
     <text x="${(ML+(W-ML-MR)/2).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#8fa3b5" font-size="10">сутки культуры в US06</text>
     ${grid}${peak}
@@ -2385,7 +2402,8 @@ function livePaint(force){
   LIVE.lastPaint=now;
   const stats=document.getElementById("liveStats");
   if(!stats)return;
-  if(currentView!=="live"&&!force)return;
+  const box=document.getElementById("liveGrowth");
+  if(!force&&(!box||!box.offsetParent))return;
 
   const cur=liveCurrent();
   const st=liveStageOf(cur);
@@ -3425,6 +3443,23 @@ function renderLivePeak(){
   inp.value=growthStartISO();
   const el=document.getElementById("livePeakDate");
   if(el)el.innerHTML=`Максимум роста: <b style="color:var(--b)">${growthDate(10)}</b> · сутки 10 · 13,67 млн/мл`;
+  const chips=document.getElementById("liveDates");
+  if(chips)chips.innerHTML=
+    `<span class="dateChip">Посев: <b>${growthDate(0)}</b></span>`+
+    `<span class="dateChip peak">Максимум: <b>${growthDate(10)}</b> · 13,669 млн/мл</span>`+
+    `<span class="dateChip">Конец: <b>${growthDate(12)}</b></span>`;
+  const tb=document.getElementById("liveDayBody");
+  if(tb){
+    let n=0.1;
+    tb.innerHTML=Array.from({length:13},(_,d)=>{
+      if(d>0)n*=d<=3?2:d<=10?1.5:1/1.1;
+      const phase=d===0?"Посев":d<=3?"Рост ×2":d<=10?"Замедленный ×1,5":"Отмирание ÷1,1";
+      const peakRow=d===10?' style="background:rgba(255,176,76,.12)"':"";
+      return `<tr${peakRow}><td><b>${d}</b></td><td>${growthDate(d)}</td><td>${phase}</td>
+        <td class="num"><b>${n.toLocaleString("ru-RU",{maximumFractionDigits:3})}</b></td>
+        <td class="num">${(n*0.95).toLocaleString("ru-RU",{maximumFractionDigits:3})}</td></tr>`;
+    }).join("");
+  }
 }
 
 /* ============ Открытая модель: интерфейс ============ */
@@ -3683,6 +3718,7 @@ function initModelUI(){
   if(gd)gd.addEventListener("change",e=>{
     try{localStorage.setItem(GROWTH_START_KEY,e.target.value||growthLocalToday());}catch(err){}
     renderLivePeak();
+    if(typeof livePaint==="function")livePaint(true);
   });
   renderLivePeak();
 }
