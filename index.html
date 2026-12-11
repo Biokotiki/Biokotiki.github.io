@@ -268,6 +268,31 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opa
   padding:8px 12px;font-size:12px;color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.35);
   opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
 .catbubble.show{opacity:1;transform:none}
+.catpanel{width:min(360px,92vw);max-height:62vh;overflow:auto;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:12px}
+.catpanel[hidden]{display:none}
+.cathead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cathead b{font-size:14px}
+.cathead .tag{margin-left:auto}
+.catclose{width:24px;height:24px;padding:0;border-radius:6px;font-size:14px;line-height:1}
+.catctx{font-size:12px;color:var(--muted);background:var(--panel2);border-radius:10px;
+  padding:8px 10px;margin-bottom:6px;line-height:1.45}
+.catissue{display:flex;gap:8px;align-items:flex-start;padding:7px 0;
+  border-bottom:1px dashed rgba(42,60,78,.45);font-size:12px}
+.catissue:last-child{border-bottom:none}
+.ci-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none;background:var(--a)}
+.catissue.warn .ci-dot{background:var(--prep)}
+.catissue.danger .ci-dot{background:var(--warn)}
+.catissue b{display:block;font-size:12px}
+.catissue .ci-detail{color:var(--muted);font-size:11px}
+.catissue .go{margin-left:auto;padding:3px 8px;font-size:11px;white-space:nowrap}
+.catnav{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.catnav button{font-size:11px;padding:4px 8px}
+.catdot{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;
+  background:var(--ok);box-shadow:0 0 0 2px var(--panel)}
+.catdot.warn{background:var(--prep)}
+.catdot.danger{background:var(--warn)}
+.catbuddy button{position:relative}
 body.locked .catbuddy{display:none}
 @media(max-width:600px){.catbuddy{right:10px;bottom:10px}.catbuddy button{width:46px;height:46px;font-size:22px}}
 
@@ -982,8 +1007,16 @@ body.group-mode .wrap{padding-top:12px}
 </div>
 
 <div class="catbuddy" id="catBuddy">
+  <div class="catpanel" id="catPanel" hidden>
+    <div class="cathead"><b>Котик-помощник</b><span class="tag" id="catStatus">—</span>
+      <button class="catclose" type="button" id="catClose" aria-label="Закрыть">×</button></div>
+    <div class="catctx" id="catCtx"></div>
+    <div id="catIssues"></div>
+    <div class="catnav" id="catNav"></div>
+  </div>
   <div class="catbubble" id="catBubble" role="status"></div>
-  <button type="button" id="catBtn" aria-label="Погладить котика" title="Погладить котика">🐱</button>
+  <button type="button" id="catBtn" aria-label="Котик-помощник" title="Котик-помощник">
+    <span class="catdot" id="catDot"></span><span id="catFace">🐱</span></button>
 </div>
 
 <script>
@@ -1211,6 +1244,7 @@ function unlock(session){
   logAction("вход", ROLES[session.r]?ROLES[session.r].name:session.r);
   if(can("view_admin"))ntConnect();
   if(currentView==="now")renderNow();
+  updateCat();
   if(currentView==="process")setTimeout(()=>{drawGantt(currentT);renderFlow();livePaint(true);},40);
 }
 function lock(){
@@ -1484,6 +1518,7 @@ setInterval(()=>{
   touchSession();
   if(currentView==="admin")renderAdmin();
   if(currentView==="now")renderNow();
+  updateCat();
 },PRESENCE_MS);
 
 /* ================= ДАННЫЕ ================= */
@@ -2684,6 +2719,7 @@ document.querySelectorAll(".tab").forEach(t=>{
     if(currentView==="admin"){ntConnect();renderAdmin();}
     touchSession();
     logAction("вкладка", t.textContent.trim());
+    updateCat();
   });
 });
 
@@ -2975,6 +3011,7 @@ document.getElementById("paramGrid").addEventListener("change",e=>{
   logAction("параметр",`${unit} · ${PARAM_FIELDS[field].label}: ${val==null?"—":val}`);
   renderParams(true);
   refreshParamImpact();
+  updateCat();
   if(!readOnly)applyScenario({titr:activeParams.titr,ds:activeParams.ds,extraBR:activeParams.extraBR,batches:activeParams.batches||24},activeParams.name||"Открытая модель");
 });
 
@@ -3319,6 +3356,7 @@ function applyScenario(params, name){
   if(document.getElementById("liveBatchPick"))renderLivePick();
   if(document.getElementById("liveAccNext"))renderAccNext();
   renderNow();
+  updateCat();
 }
 
 function pluralRu(n,forms){
@@ -3604,28 +3642,114 @@ document.querySelectorAll(".scen button").forEach(b=>{
 });
 
 /* ============ Котик-помощник ============ */
+const CAT_TIPS={
+  now:"Здесь статус «сейчас»: активные операции, ближайшие события, риски и параметры оборудования.",
+  plan:"План: KPI, расписание, маршрут, события и загрузка. Кнопка ⤢ разворачивает окно.",
+  process:"Процесс: слева сценарий, справа диаграммы. Меняйте параметры — Гантт и поток пересчитаются.",
+  protein:"Белки: титр → масса → 77,1% → циклы. Выберите серию, чтобы увидеть каскад.",
+  admin:"Админ: кто на сайте, журнал действий, учётные записи и полномочия."
+};
+function goTab(v){
+  const t=document.querySelector('.tab[data-v="'+v+'"]');
+  if(t&&!t.hidden)t.click();
+}
+function catIssues(){
+  const out=[];
+  const rows=(typeof activeRows!=="undefined"&&activeRows)?activeRows:[];
+  const byRes={};
+  for(const r of rows)(byRes[r.res]=byRes[r.res]||[]).push(r);
+  let conflicts=0,maxOverlap=0;
+  for(const res in byRes){
+    const arr=byRes[res].slice().sort((a,b)=>a.start-b.start);
+    for(let i=1;i<arr.length;i++){
+      if(arr[i].start<arr[i-1].end-0.5){
+        conflicts++;
+        maxOverlap=Math.max(maxOverlap,arr[i-1].end-arr[i].start);
+      }
+    }
+  }
+  if(conflicts)out.push({sev:"danger",title:"Конфликт на оборудовании",
+    detail:conflicts+" пересечений, до "+Math.round(maxOverlap)+" ч",go:"process"});
+  if(typeof paramImpact==="function"){
+    const imp=paramImpact();
+    if(imp&&imp.n)out.push({sev:"danger",title:"Параметры вне нормы",detail:imp.text,go:"now"});
+  }
+  let k={planOff:0};
+  try{k=calcKPIs(rows,activeBatches);}catch(e){}
+  if(k.planOff)out.push({sev:"warn",title:"Серии вне срока",
+    detail:k.planOff+" из "+(activeBatches?activeBatches.length:0),go:"plan"});
+  const waits=(activeEvents||[]).filter(e=>/Ожидание/.test(e.type));
+  if(waits.length){
+    const max=Math.max(...waits.map(e=>e.en-e.st));
+    out.push({sev:"warn",title:"Ожидания очистки",
+      detail:waits.length+" · макс "+Math.round(max)+" ч",go:"process"});
+  }
+  const fails=(activeEvents||[]).filter(e=>/Авария/.test(e.type));
+  if(fails.length){
+    const h=fails.reduce((a,e)=>a+(e.en-e.st),0);
+    out.push({sev:"warn",title:"Аварии в плане",
+      detail:fails.length+" · "+Math.round(h)+" ч",go:"process"});
+  }
+  if(typeof activeDelta!=="undefined"&&activeDelta&&activeDelta.maxShift>0){
+    out.push({sev:"info",title:"Сценарий сдвинут",
+      detail:"до "+activeDelta.maxShift+" ч · "+activeDelta.changed+" оп.",go:"process"});
+  }
+  const now=nowHour();
+  const active=rows.filter(r=>r.start<=now&&r.end>now);
+  if(!active.length){
+    const next=rows.filter(r=>r.start>now).sort((a,b)=>a.start-b.start)[0];
+    out.push({sev:"info",title:"Сейчас нет активных операций",
+      detail:next?("ближайшая через "+Math.max(1,Math.round(next.start-now))+" ч"):"план завершён",go:"now"});
+  }
+  return out;
+}
+function updateCat(){
+  const panel=document.getElementById("catPanel");
+  if(!panel)return;
+  const issues=catIssues();
+  const worst=issues.some(i=>i.sev==="danger")?"danger":issues.some(i=>i.sev==="warn")?"warn":"ok";
+  const dot=document.getElementById("catDot");
+  if(dot)dot.className="catdot"+(worst==="danger"?" danger":worst==="warn"?" warn":"");
+  const face=document.getElementById("catFace");
+  if(face)face.textContent=worst==="danger"?"🙀":worst==="warn"?"😺":"🐱";
+  const st=document.getElementById("catStatus");
+  if(st){
+    st.textContent=worst==="danger"?"есть проблемы":worst==="warn"?"есть замечания":"всё в порядке";
+    st.className="tag"+(worst==="ok"?"":" diff");
+  }
+  const ctx=document.getElementById("catCtx");
+  if(ctx)ctx.textContent=CAT_TIPS[currentView]||"Выберите раздел — подскажу, что здесь важно.";
+  const list=document.getElementById("catIssues");
+  if(list){
+    list.innerHTML=issues.length?issues.map(i=>
+      '<div class="catissue '+i.sev+'"><span class="ci-dot"></span><div><b>'+escHtml(i.title)+
+      '</b><span class="ci-detail">'+escHtml(i.detail)+'</span></div>'+
+      '<button class="go" type="button" data-go="'+i.go+'">Перейти</button></div>'
+    ).join(""):'<div class="metricnote">Несостыковок не найдено. Мурр.</div>';
+  }
+  const nav=document.getElementById("catNav");
+  if(nav){
+    const items=[["now","Сейчас"],["plan","План"],["process","Процесс"],["protein","Белки"],["admin","Админ"]];
+    nav.innerHTML=items.filter(([v])=>allowedViews.includes(v))
+      .map(([v,l])=>'<button type="button" data-go="'+v+'">'+l+'</button>').join("");
+  }
+}
 (function(){
-  const btn=document.getElementById("catBtn"), bubble=document.getElementById("catBubble");
-  if(!btn||!bubble)return;
-  const phrases=[
-    "Мяу! План выглядит сбалансированным.",
-    "Мурр… загляни в загрузку CHR2.",
-    "Титр выше — циклов больше. Мяу.",
-    "Не забудь про мойку после операции 🐾",
-    "Гантт сдвинулся — я заметил.",
-    "Пора пить чай ☕",
-    "Я охраняю расписание. Мур.",
-    "Белки посчитаны, можно и поспать 😸"
-  ];
-  let t=null;
-  btn.addEventListener("click",()=>{
-    bubble.textContent=phrases[Math.floor(Math.random()*phrases.length)];
-    bubble.classList.add("show");
-    btn.textContent="😺";
-    setTimeout(()=>{btn.textContent="🐱";},450);
-    clearTimeout(t);
-    t=setTimeout(()=>bubble.classList.remove("show"),4200);
+  const btn=document.getElementById("catBtn"), panel=document.getElementById("catPanel"),
+        close=document.getElementById("catClose");
+  if(!btn||!panel)return;
+  const openCat=on=>{panel.hidden=!on;if(on)updateCat();};
+  btn.addEventListener("click",e=>{e.stopPropagation();openCat(panel.hidden);});
+  if(close)close.addEventListener("click",e=>{e.stopPropagation();openCat(false);});
+  panel.addEventListener("click",e=>{
+    const g=e.target.closest("[data-go]");
+    if(g){e.stopPropagation();goTab(g.dataset.go);openCat(false);}
   });
+  document.addEventListener("click",e=>{
+    if(!panel.hidden&&!e.target.closest("#catBuddy"))openCat(false);
+  });
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")openCat(false);});
+  updateCat();
 })();
 
 /* ============ Дата посева и максимум роста (общая с page cell-growth) ============ */
