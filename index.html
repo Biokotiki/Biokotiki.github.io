@@ -260,10 +260,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .cath1{display:inline-block;margin-right:6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
 .catbuddy{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;flex-direction:column;
   align-items:flex-end;gap:8px}
-.catbuddy button{width:52px;height:52px;border-radius:50%;font-size:26px;line-height:1;
+#catBtn{width:52px;height:52px;border-radius:50%;font-size:26px;line-height:1;
   background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35);
   padding:0;display:flex;align-items:center;justify-content:center}
-.catbuddy button:hover{border-color:var(--a);transform:translateY(-2px)}
+#catBtn:hover{border-color:var(--a);transform:translateY(-2px)}
 .catbubble{max-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
   padding:8px 12px;font-size:12px;color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.35);
   opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
@@ -292,9 +292,26 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opa
   background:var(--ok);box-shadow:0 0 0 2px var(--panel)}
 .catdot.warn{background:var(--prep)}
 .catdot.danger{background:var(--warn)}
-.catbuddy button{position:relative}
+#catBtn{position:relative}
+.cattabs{display:flex;gap:6px;margin-bottom:8px}
+.cattabs button{font-size:11.5px;padding:4px 10px}
+.cattabs button.active{background:var(--a);border-color:var(--a);color:#05222f;font-weight:600}
+.catbadge{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:var(--warn);
+  color:#fff;font-size:10px;margin-left:4px}
+.catchat{max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.catmsg{max-width:90%;padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.45}
+.catmsg.bot{background:var(--panel2);border:1px solid var(--line);align-self:flex-start}
+.catmsg.me{background:rgba(76,194,255,.16);border:1px solid rgba(76,194,255,.35);align-self:flex-end}
+.catmsg .go{margin-top:6px;padding:3px 8px;font-size:11px;display:block;width:max-content}
+.catchips{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.catchips button{font-size:10.5px;padding:3px 8px}
+.catform{display:flex;gap:6px}
+.catform input{flex:1;padding:7px 9px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:8px;color:var(--ink);font:inherit;font-size:12px;min-width:0}
+.catform input:focus{outline:none;border-color:var(--a)}
+.catform button{padding:0 12px;font-size:14px}
 body.locked .catbuddy{display:none}
-@media(max-width:600px){.catbuddy{right:10px;bottom:10px}.catbuddy button{width:46px;height:46px;font-size:22px}}
+@media(max-width:600px){.catbuddy{right:10px;bottom:10px}#catBtn{width:46px;height:46px;font-size:22px}}
 
 /* ===== Сейчас ===== */
 .nowtop{display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:12px}
@@ -1010,9 +1027,23 @@ body.group-mode .wrap{padding-top:12px}
   <div class="catpanel" id="catPanel" hidden>
     <div class="cathead"><b>Котик-помощник</b><span class="tag" id="catStatus">—</span>
       <button class="catclose" type="button" id="catClose" aria-label="Закрыть">×</button></div>
-    <div class="catctx" id="catCtx"></div>
-    <div id="catIssues"></div>
-    <div class="catnav" id="catNav"></div>
+    <div class="cattabs">
+      <button type="button" class="active" data-cattab="chat">Чат</button>
+      <button type="button" data-cattab="check">Проверка <span class="catbadge" id="catBadge">0</span></button>
+    </div>
+    <div id="catChatView">
+      <div class="catchat" id="catChat"></div>
+      <div class="catchips" id="catChips"></div>
+      <form class="catform" id="catForm" autocomplete="off">
+        <input id="catInput" type="text" placeholder="Спросите котика…" aria-label="Вопрос котику">
+        <button type="submit" aria-label="Отправить">→</button>
+      </form>
+    </div>
+    <div id="catCheckView" hidden>
+      <div class="catctx" id="catCtx"></div>
+      <div id="catIssues"></div>
+      <div class="catnav" id="catNav"></div>
+    </div>
   </div>
   <div class="catbubble" id="catBubble" role="status"></div>
   <button type="button" id="catBtn" aria-label="Котик-помощник" title="Котик-помощник">
@@ -3728,22 +3759,143 @@ function updateCat(){
     ).join(""):'<div class="metricnote">Несостыковок не найдено. Мурр.</div>';
   }
   const nav=document.getElementById("catNav");
+  const badge=document.getElementById("catBadge");
+  if(badge){badge.textContent=issues.length;badge.style.display=issues.length?"":"none";}
   if(nav){
     const items=[["now","Сейчас"],["plan","План"],["process","Процесс"],["protein","Белки"],["admin","Админ"]];
     nav.innerHTML=items.filter(([v])=>allowedViews.includes(v))
       .map(([v,l])=>'<button type="button" data-go="'+v+'">'+l+'</button>').join("");
   }
 }
+const CAT_CHIPS=[
+  "Что сейчас идёт?",
+  "Где расписание?",
+  "Почему опоздали серии?",
+  "Как считаются циклы?",
+  "Есть проблемы?"
+];
+let catHistory=[];
+function catRender(){
+  const box=document.getElementById("catChat");
+  if(!box)return;
+  box.innerHTML=catHistory.map(m=>'<div class="catmsg '+m.who+'">'+m.html+'</div>').join("");
+  box.scrollTop=box.scrollHeight;
+}
+function catSay(html){
+  catHistory.push({who:"bot",html});
+  if(catHistory.length>60)catHistory.shift();
+  catRender();
+}
+function catUser(text){
+  catHistory.push({who:"me",html:escHtml(text)});
+  catRender();
+}
+function catChips(){
+  const box=document.getElementById("catChips");
+  if(!box)return;
+  box.innerHTML=CAT_CHIPS.map(q=>'<button type="button" data-q="'+escHtml(q)+'">'+escHtml(q)+'</button>').join("");
+}
+function catAnswer(raw){
+  const q=String(raw||"").toLowerCase().trim();
+  const btn=(v,l)=>'<button class="go" type="button" data-go="'+v+'">'+l+'</button>';
+  if(!q)return "Мяу? Напишите вопрос.";
+  if(/^(привет|здравств|хай|добрый|мяу)/.test(q))
+    return "Мяу! Я котик-помощник. Могу объяснить раздел, показать цифры и проверить риски."+btn("now","Открыть Сейчас");
+  if(/что ты умеешь|помощ|как пользоваться|команды/.test(q))
+    return "Я умею: объяснять разделы, показывать текущий статус, сроки, циклы, параметры и риски. Спросите словами — проведу кнопкой.";
+  if(/сейчас|статус|идёт|идет|что происходит/.test(q)){
+    const now=nowHour();
+    const active=activeRows.filter(r=>r.start<=now&&r.end>now);
+    const next=activeRows.filter(r=>r.start>now).sort((a,b)=>a.start-b.start)[0];
+    const ev=(activeEvents||[]).filter(e=>e.st>now).sort((a,b)=>a.st-b.st)[0];
+    const nt=next?Math.min(next.start,ev?ev.st:Infinity):(ev?ev.st:null);
+    return "Сейчас "+active.length+" "+pluralRu(active.length,["активная операция","активные операции","активных операций"])+
+      ", в работе "+new Set(active.map(r=>r.batch)).size+" "+pluralRu(new Set(active.map(r=>r.batch)).size,["серия","серии","серий"])+"."+
+      (nt?" Ближайшее событие через "+Math.max(1,Math.round(nt-now))+" ч.":"")+btn("now","Открыть Сейчас");
+  }
+  if(/опозд|задерж|срок|план|расписан|график/.test(q)){
+    let k={completed:0,planOff:0,planPerc:0};
+    try{k=calcKPIs(activeRows,activeBatches);}catch(e){}
+    return "В плане "+activeBatches.length+" "+pluralRu(activeBatches.length,["серия","серии","серий"])+
+      ". Завершено "+k.completed+", вне срока "+k.planOff+
+      ". Выполнение "+k.planPerc.toFixed(1).replace(".",",")+" %."+btn("plan","Открыть План");
+  }
+  if(/белк|титр|выход|цикл|хроматограф|очистк/.test(q)){
+    const y=typeof DSP_YIELD!=="undefined"?(DSP_YIELD*100).toFixed(1).replace(".",","):"77,1";
+    return "Выход очистки фиксирован: "+y+" %. Циклы = масса / ёмкость колонки: CHR1 2,011 кг/цикл, CHR2 1,414 кг/цикл."+btn("protein","Открыть Белки");
+  }
+  if(/гантт|диаграмм|таймлайн|плеер/.test(q))
+    return "Гантт показывает расписание по ресурсам и сдвиг относительно базы."+btn("process","Открыть Процесс");
+  if(/рост|культур|клетк|посев|биореактор/.test(q))
+    return "Рост культуры — в «Процессе»: запуск, график и журнал."+btn("process","Открыть Процесс");
+  if(/модел|json|услови|вариант/.test(q)){
+    if(!can("view_model"))return "Модель доступна аналитику и администратору.";
+    return "Модель открыта: условия, проверки, JSON и варианты."+btn("process","Открыть Процесс");
+  }
+  if(/параметр|температур|\bph\b|\bdo\b|давлен/.test(q)){
+    const imp=typeof paramImpact==="function"?paramImpact():{n:0,text:""};
+    return imp.n?("Есть параметры вне нормы: "+imp.text):("Все параметры оборудования в норме."+btn("now","Открыть Сейчас"));
+  }
+  if(/проблем|риск|авар|поломк|несостык|ошибк|конфликт/.test(q)){
+    const issues=catIssues();
+    if(!issues.length)return "Проверил — несостыковок не нашёл. Мурр.";
+    return "Нашёл: "+issues.map(i=>i.title).join("; ")+". Подробности — на вкладке «Проверка».";
+  }
+  if(/пользоват|онлайн|кто на сайте|учёт|учет|админ/.test(q)){
+    if(!can("view_admin"))return "Раздел «Админ» доступен только администратору.";
+    return "В «Админе» видно, кто на сайте, журнал действий и учётные записи."+btn("admin","Открыть Админ");
+  }
+  if(/кто ты|ты кто|котик/.test(q))
+    return "Я котик-помощник цифрового двойника. Слежу за планом и подсказываю, куда смотреть.";
+  if(/спасибо|благодар/.test(q))return "Мурр! Обращайтесь 🐾";
+  return "Не понял вопрос. Попробуйте: «что сейчас идёт?», «где расписание?», «как считаются циклы?», «есть проблемы?».";
+}
+let catGreeted=false;
+function catInitChat(){
+  if(catGreeted)return;
+  catGreeted=true;
+  catSay("Мяу! Я котик-помощник. Спросите про раздел, цифры или риски — подскажу и проведу.");
+  catChips();
+}
+function catAsk(text){
+  text=String(text||"").trim();
+  if(!text)return;
+  catUser(text);
+  setTimeout(()=>catSay(catAnswer(text)),250);
+}
+function catTab(name){
+  document.querySelectorAll("[data-cattab]").forEach(b=>b.classList.toggle("active",b.dataset.cattab===name));
+  const chat=document.getElementById("catChatView"),check=document.getElementById("catCheckView");
+  if(chat)chat.hidden=name!=="chat";
+  if(check)check.hidden=name!=="check";
+  if(name==="check")updateCat();
+}
+
 (function(){
   const btn=document.getElementById("catBtn"), panel=document.getElementById("catPanel"),
-        close=document.getElementById("catClose");
+        close=document.getElementById("catClose"),
+        form=document.getElementById("catForm"), input=document.getElementById("catInput");
   if(!btn||!panel)return;
-  const openCat=on=>{panel.hidden=!on;if(on)updateCat();};
+  const openCat=on=>{
+    panel.hidden=!on;
+    if(on){updateCat();catInitChat();}
+  };
   btn.addEventListener("click",e=>{e.stopPropagation();openCat(panel.hidden);});
   if(close)close.addEventListener("click",e=>{e.stopPropagation();openCat(false);});
+  document.querySelectorAll("[data-cattab]").forEach(b=>{
+    b.addEventListener("click",e=>{e.stopPropagation();catTab(b.dataset.cattab);});
+  });
+  if(form)form.addEventListener("submit",e=>{
+    e.preventDefault();
+    const v=input?input.value:"";
+    if(input)input.value="";
+    catAsk(v);
+  });
   panel.addEventListener("click",e=>{
     const g=e.target.closest("[data-go]");
-    if(g){e.stopPropagation();goTab(g.dataset.go);openCat(false);}
+    if(g){e.stopPropagation();goTab(g.dataset.go);openCat(false);return;}
+    const q=e.target.closest("[data-q]");
+    if(q){e.stopPropagation();catAsk(q.dataset.q);return;}
   });
   document.addEventListener("click",e=>{
     if(!panel.hidden&&!e.target.closest("#catBuddy"))openCat(false);
