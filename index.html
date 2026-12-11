@@ -647,6 +647,8 @@ body.card-expanded{overflow:hidden}
     <div class="card">
       <h2>Рост клеток <span class="tag" id="growthTag">US06 · сутки 0</span></h2>
       <div class="controls" style="margin-bottom:6px">
+        <label for="growthBatch" style="color:var(--muted);font-size:12px">Серия</label>
+        <select id="growthBatch" class="dateInput"></select>
         <label for="liveStartDate" style="color:var(--muted);font-size:12px">Дата посева</label>
         <input type="date" id="liveStartDate" class="dateInput">
         <span class="metricnote" id="livePeakDate" style="margin:0"></span>
@@ -3170,6 +3172,7 @@ function applyScenario(params, name){
   drawSimOut([est]);
   renderProtein();
   if(document.getElementById("modelChecks"))renderModelChecks();
+  if(document.getElementById("growthBatch")){growthBatchOptions();renderLivePeak();}
   renderNow();
 }
 
@@ -3459,6 +3462,7 @@ document.querySelectorAll(".scen button").forEach(b=>{
 
 /* ============ Дата посева и максимум роста (общая с page cell-growth) ============ */
 const GROWTH_START_KEY="dd.growth.start";
+let growthBatchSel="";
 function growthLocalToday(){
   const d=new Date();
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -3467,20 +3471,64 @@ function growthStartISO(){
   try{return localStorage.getItem(GROWTH_START_KEY)||growthLocalToday();}
   catch(e){return growthLocalToday();}
 }
+function growthBatchList(){
+  if(typeof activeBatches!=="undefined"&&activeBatches)return activeBatches;
+  if(typeof BATCHES!=="undefined")return BATCHES;
+  return [];
+}
+function growthBatchOptions(){
+  const sel=document.getElementById("growthBatch");
+  if(!sel)return;
+  const list=growthBatchList();
+  const keep=growthBatchSel;
+  sel.innerHTML=`<option value="">вручную</option>`+list.map(b=>{
+    const extra=(typeof MODEL!=="undefined"&&MODEL.batches.some(x=>x.id===b.id))?" · добавлена":"";
+    return `<option value="${b.id}">${b.id} · ${b.prod}${extra}</option>`;
+  }).join("");
+  if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+}
+/* час начала US06 у серии по расписанию */
+function growthBatchUS06(id){
+  const r=(typeof activeRows!=="undefined"&&activeRows)?activeRows.find(x=>x.batch===id&&x.op==="US06"):null;
+  return r?r.start:null;
+}
+function growthEffectiveStart(){
+  if(growthBatchSel){
+    const h=growthBatchUS06(growthBatchSel);
+    if(h!=null){
+      const d=hourToDate(h);
+      return d.toISOString().slice(0,10);
+    }
+  }
+  return growthStartISO();
+}
 function growthDate(day){
-  const d=new Date(growthStartISO()+"T00:00:00");
+  const d=new Date(growthEffectiveStart()+"T00:00:00");
   d.setDate(d.getDate()+day);
   return d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"});
 }
 function renderLivePeak(){
   const inp=document.getElementById("liveStartDate");
   if(!inp)return;
-  inp.value=growthStartISO();
+  const eff=growthEffectiveStart();
+  inp.value=eff;
+  growthBatchOptions();
+  const sel=document.getElementById("growthBatch");
+  if(sel)sel.value=growthBatchSel;
+  let note="";
+  if(growthBatchSel){
+    const h=growthBatchUS06(growthBatchSel);
+    if(h!=null){
+      const end=h+288;
+      const beyond=end>8760;
+      note=` · US06 ${Math.round(h)}–${Math.round(end)} ч`+(beyond?" (вне года)":"");
+    }
+  }
   const el=document.getElementById("livePeakDate");
-  if(el)el.innerHTML=`Максимум роста: <b style="color:var(--b)">${growthDate(10)}</b> · сутки 10 · 13,67 млн/мл`;
+  if(el)el.innerHTML=`Максимум роста: <b style="color:var(--b)">${growthDate(10)}</b> · сутки 10${note}`;
   const chips=document.getElementById("liveDates");
   if(chips)chips.innerHTML=
-    `<span class="dateChip">Посев: <b>${growthDate(0)}</b></span>`+
+    `<span class="dateChip">${growthBatchSel?growthBatchSel+" · ":""}Посев: <b>${growthDate(0)}</b></span>`+
     `<span class="dateChip peak">Максимум: <b>${growthDate(10)}</b> · 13,669 млн/мл</span>`+
     `<span class="dateChip">Конец: <b>${growthDate(12)}</b></span>`;
   const tb=document.getElementById("liveDayBody");
@@ -3751,7 +3799,19 @@ function initModelUI(){
   refreshParamImpact();
   const gd=document.getElementById("liveStartDate");
   if(gd)gd.addEventListener("change",e=>{
+    growthBatchSel="";
+    const gb=document.getElementById("growthBatch");if(gb)gb.value="";
     try{localStorage.setItem(GROWTH_START_KEY,e.target.value||growthLocalToday());}catch(err){}
+    renderLivePeak();
+    if(typeof livePaint==="function")livePaint(true);
+  });
+  const gb=document.getElementById("growthBatch");
+  if(gb)gb.addEventListener("change",e=>{
+    growthBatchSel=e.target.value;
+    if(growthBatchSel){
+      const h=growthBatchUS06(growthBatchSel);
+      if(h!=null)try{localStorage.setItem(GROWTH_START_KEY,hourToDate(h).toISOString().slice(0,10));}catch(err){}
+    }
     renderLivePeak();
     if(typeof livePaint==="function")livePaint(true);
   });
