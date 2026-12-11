@@ -187,9 +187,11 @@ body.readonly .roNote{display:block}
   font-variant-numeric:tabular-nums}
 .metricnote{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.55}
 .metricnote b{color:var(--muted)}
-.protTable{font-size:11.5px}
-.protTable th,.protTable td{padding:5px 5px}
-.protTable th{font-size:10.5px}
+.protTable{font-size:10.5px}
+.protTable th,.protTable td{padding:3px 4px}
+.protTable th{font-size:9.5px}
+.protSummary{cursor:pointer;color:var(--muted);font-size:11.5px;padding:4px 0;user-select:none}
+.protSummary:hover{color:var(--ink)}
 /* Добавление серий и открытая модель */
 .miniBtn{margin-left:auto;font-size:11.5px;padding:4px 10px;border-radius:8px}
 .dateInput{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
@@ -729,12 +731,15 @@ body.card-expanded{overflow:hidden}
       <button id="nfCancel" type="button">Отмена</button>
       <span id="nfErr" class="gerr" style="margin:0"></span>
     </div>
-    <div class="scroll" style="max-height:520px"><table class="protTable">
-      <thead><tr><th>Серия</th><th>Продукт</th><th class="num">Титр, г/л</th><th class="num">US06, кг</th>
-        <th class="num">CHR1 циклы</th><th class="num">CHR1 кг/цикл</th><th class="num">CHR2 циклы</th>
-        <th class="num">CHR2 кг/цикл</th><th class="num">DS04, кг</th><th class="num">Очистка, ч</th><th></th></tr></thead>
-      <tbody id="protTable"></tbody>
-    </table></div>
+    <details id="protList">
+      <summary class="protSummary" id="protSummary">Показать таблицу по всем сериям</summary>
+      <div class="scroll" style="max-height:280px;margin-top:8px"><table class="protTable">
+        <thead><tr><th>Серия</th><th>Продукт</th><th class="num">Титр</th><th class="num">US06</th>
+          <th class="num">CHR1</th><th class="num">кг/цикл</th><th class="num">CHR2</th>
+          <th class="num">кг/цикл</th><th class="num">DS04</th><th class="num">Очистка</th><th></th></tr></thead>
+        <tbody id="protTable"></tbody>
+      </table></div>
+    </details>
   </div>
 </div>
 
@@ -2652,6 +2657,8 @@ function renderProtein(){
   const nPlan=proteinPlanBatches().length;
   document.getElementById("protPlanTag").textContent=`${nPlan} ${pluralRu(nPlan,["серия","серии","серий"])}`;
   document.getElementById("protTableTag").textContent=`${models.length} ${pluralRu(models.length,["серия","серии","серий"])} · ${activeParams.name}`;
+  const sm=document.getElementById("protSummary");
+  if(sm)sm.textContent=`Показать таблицу: ${models.length} ${pluralRu(models.length,["серия","серии","серий"])} · титр, циклы, выход`;
   document.querySelectorAll("#v-protein .sitbtn").forEach(b=>{
     const s=PROT_SITS[b.dataset.sit];
     const n=activeParams.batches||24;
