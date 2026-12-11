@@ -347,6 +347,22 @@ body.now-mode #mainHint{display:none}
 }
 #v-scenarios .modelgrid{grid-template-columns:1fr}
 #v-scenarios .modelJson{min-height:120px}
+
+/* ===== Развернуть окно (План) ===== */
+#v-plan .card{position:relative}
+#v-plan .card h2{padding-right:34px}
+.expandBtn{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;padding:0;
+  display:flex;align-items:center;justify-content:center;border-radius:7px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--muted);
+  font-size:14px;line-height:1;cursor:pointer}
+.expandBtn:hover{color:var(--ink);border-color:var(--a)}
+#v-plan .card.expanded{position:fixed;inset:16px;z-index:960;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 90px rgba(0,0,0,.6);
+  overflow:auto;display:flex;flex-direction:column;padding:18px}
+#v-plan .card.expanded .scroll{max-height:none;flex:1;overflow:auto}
+body.card-expanded::before{content:"";position:fixed;inset:0;background:rgba(4,10,16,.62);z-index:950}
+body.card-expanded{overflow:hidden}
+@media print{.expandBtn{display:none}}
 </style>
 </head>
 <body class="locked">
@@ -952,6 +968,36 @@ body.now-mode #mainHint{display:none}
       if(b.dataset.pane==="flow")renderFlow();
       if(b.dataset.pane==="live")livePaint(true);
     });
+  });
+
+  const closeExpanded=()=>{
+    document.querySelectorAll("#v-plan .card.expanded").forEach(c=>{
+      c.classList.remove("expanded");
+      const btn=c.querySelector(".expandBtn");
+      if(btn){btn.textContent="⤢";btn.title="Развернуть";}
+    });
+    document.body.classList.remove("card-expanded");
+  };
+  document.querySelectorAll("#v-plan .card").forEach(card=>{
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="expandBtn";btn.title="Развернуть";btn.textContent="⤢";
+    btn.addEventListener("click",e=>{
+      e.stopPropagation();
+      const was=card.classList.contains("expanded");
+      closeExpanded();
+      if(!was){
+        card.classList.add("expanded");
+        document.body.classList.add("card-expanded");
+        btn.textContent="⤡";btn.title="Свернуть";
+      }
+    });
+    card.appendChild(btn);
+  });
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")closeExpanded();});
+  document.addEventListener("click",e=>{
+    if(!document.body.classList.contains("card-expanded"))return;
+    if(e.target.closest("#v-plan .card.expanded")||e.target.closest(".expandBtn"))return;
+    closeExpanded();
   });
 })();
 
