@@ -125,6 +125,10 @@ body.readonly #livePause,
 body.readonly #liveReset,
 body.readonly #liveSpeed,
 body.readonly #liveAuto,
+body.readonly #pane-model input,
+body.readonly #pane-model select,
+body.readonly #pane-model textarea,
+body.readonly #pane-model button:not(#modelDownload),
 body.readonly #v-protein .sitbtn{opacity:.5;pointer-events:none}
 body.readonly .tab[data-v="sim"]{display:none!important}
 .roNote{display:none;margin:0 0 12px;padding:8px 12px;border-radius:8px;font-size:12.5px;color:var(--prep);
@@ -1104,7 +1108,7 @@ body.group-mode .wrap{padding-top:12px}
 /* Уровни: что видит каждая роль. */
 const ROLES={
   guest:{name:"Гость",cls:"guest",views:["now","plan","process","protein"],ro:true},
-  viewer:{name:"Наблюдатель",cls:"viewer",views:["now","plan","protein"],ro:true},
+  viewer:{name:"Наблюдатель",cls:"viewer",views:["now","plan","process","protein"],ro:true},
   analyst:{name:"Аналитик",cls:"analyst",views:["now","plan","process","protein"],ro:false},
   admin:{name:"Администратор",cls:"admin",views:["now","plan","process","protein","admin"],ro:false}
 };
@@ -1128,7 +1132,7 @@ const PERM_LABELS={
 };
 const ROLE_PERMS={
   guest:["view_now","view_params","view_plan","view_process","view_protein"],
-  viewer:["view_now","view_params","view_plan","view_protein"],
+  viewer:["view_now","view_params","view_plan","view_process","view_protein","view_model"],
   analyst:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","edit_scenario"],
   admin:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","edit_scenario","view_admin","view_audit","manage_users"]
 };
@@ -1161,7 +1165,7 @@ function clearSession(){
 }
 /* Режим «только просмотр»: блокируем все элементы изменения данных. */
 function disableEditing(){
-  document.querySelectorAll("#v-process .proc-side input,#v-process .proc-side button,.scen button,#v-protein .sitbtn,#liveStart,#livePause,#liveReset,#liveSpeed,#liveAuto").forEach(el=>{
+  document.querySelectorAll("#v-process .proc-side input,#v-process .proc-side button,.scen button,#v-protein .sitbtn,#liveStart,#livePause,#liveReset,#liveSpeed,#liveAuto,#pane-model input,#pane-model select,#pane-model textarea,#pane-model button:not(#modelDownload)").forEach(el=>{
     el.disabled=true;
     el.setAttribute("aria-disabled","true");
     el.setAttribute("tabindex","-1");
