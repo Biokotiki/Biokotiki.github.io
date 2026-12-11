@@ -740,7 +740,7 @@ body.group-mode .wrap{padding-top:12px}
       Если нажать старт слишком рано, симулятор откажет и подскажет расчётный час запуска.
       <b>Аварии из сводки учитываются:</b> пока оборудование в простое (красная полоса с его названием),
       операции на него не назначаются. В исторических S01/S02, как и раньше, свободный реактор можно занять;
-      в плане 2027 серия закреплена за своим реактором — если он в аварии, рост ждёт ремонта
+      в сценариях 2027 (S03–S05) серия закреплена за своим реактором — если он в аварии, рост ждёт ремонта
       (в журнале — «ждём до N ч»). Если из-за аварии продукт опаздывает, очистка ждёт — это тоже видно в журнале.
       <i>Учебный режим: число одновременных культур подбирается так, чтобы очистка не простаивала.</i>
     </div>
@@ -2094,9 +2094,10 @@ function drawGantt(t){
         gctx.fillRect(ax,y+rowH*0.80,Math.max(2,bx-ax),2);
       }
     }
-    // аварии
+    // простои оборудования (только аварии; «ожидание» — отклонение, а не простой)
     for(const ev of activeEvents){
       if(ev.res!==res)continue;
+      if(ev.type.indexOf("Авария")!==0)continue;
       const ax=X(ev.st),ax2=X(ev.en);
       gctx.fillStyle="rgba(255,92,92,.7)";
       gctx.fillRect(ax,y+rowH*0.18,Math.max(2,ax2-ax),rowH*0.64);
@@ -2424,7 +2425,7 @@ function liveLaunch(auto){
   let mass=chosen.titer||avgTiter[prod];
   const stages=[],shifts=[];
   /* культивирование: в 2027-плане серия закреплена за своим реактором, в 2026 — можно занять свободный */
-  const pinReactors=((activeParams&&activeParams.batches)||24)>=29;
+  const pinReactors=!!(activeParams&&activeParams.pin);
   for(const op of LIVE_UP){
     const prefUnit=(GROUPS[op.grp][prod==="A"?0:1])||GROUPS[op.grp][0];
     let p;
@@ -2560,7 +2561,7 @@ function liveLanesSvg(){
       const active=LIVE.t>=st.start&&LIVE.t<st.end;
       const future=st.start>LIVE.t;
       body+=`<rect x="${bx.toFixed(1)}" y="${by}" width="${bw.toFixed(1)}" height="${bh}" rx="2"
-        fill="${color}" opacity="${active?0.98:future?0.16:0.6}"><title>${b.id} · ${lane.op.id}: ${Math.round(st.start)}–${Math.round(st.end)} ч</title></rect>`;
+        fill="${color}" opacity="${active?0.98:future?0.16:0.6}"><title>${b.id} · ${lane.op.id} · ${st.unit}: ${Math.round(st.start)}–${Math.round(st.end)} ч</title></rect>`;
       if(bw>=26)body+=`<text x="${(bx+bw/2).toFixed(1)}" y="${(by+bh*0.72).toFixed(1)}" text-anchor="middle"
         fill="#0b1520" font-size="8.5" font-weight="700" pointer-events="none" opacity="${future?0.5:1}">${b.id}</text>`;
       const clean=(OP_BY_ID[lane.op.id]||{}).clean||0;
@@ -3670,11 +3671,11 @@ document.querySelectorAll(".scen button").forEach(b=>{
     const m=b.dataset.scen;
     const names={s01:"S01 · факт",s02:"S02 · улучшение",s03:"S03 · прогноз",s04:"S04 · оптим.",s05:"S05 · стресс"};
     const presets={
-      s01:{titr:1.00,ds:1.00,extraBR:0,batches:24},
-      s02:{titr:1.12,ds:0.90,extraBR:0,batches:24},
-      s03:{titr:1.00,ds:1.05,extraBR:24,batches:24},
-      s04:{titr:1.08,ds:0.85,extraBR:0,batches:29},
-      s05:{titr:0.85,ds:1.20,extraBR:48,batches:24}
+      s01:{titr:1.00,ds:1.00,extraBR:0,batches:24,pin:false},
+      s02:{titr:1.12,ds:0.90,extraBR:0,batches:24,pin:false},
+      s03:{titr:1.00,ds:1.05,extraBR:24,batches:24,pin:true},
+      s04:{titr:1.08,ds:0.85,extraBR:0,batches:29,pin:true},
+      s05:{titr:0.85,ds:1.20,extraBR:48,batches:24,pin:true}
     };
     const p=presets[m];
     document.getElementById("titrScale").value=p.titr;
