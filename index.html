@@ -185,6 +185,31 @@ body.readonly .roNote{display:block}
 .protTable{font-size:11.5px}
 .protTable th,.protTable td{padding:5px 5px}
 .protTable th{font-size:10.5px}
+/* Добавление серий и открытая модель */
+.miniBtn{margin-left:auto;font-size:11.5px;padding:4px 10px;border-radius:8px}
+.batchForm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:10px;
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.batchForm[hidden]{display:none}
+.batchForm label{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+.batchForm input,.batchForm select{background:var(--panel);color:var(--ink);border:1px solid var(--line);
+  border-radius:7px;padding:5px 8px;font:inherit;font-size:12.5px;width:92px}
+.batchForm select{width:88px}
+.batchForm button{padding:5px 12px;font-size:12px}
+.delBtn{background:transparent;border:none;color:var(--warn);font-size:15px;line-height:1;padding:2px 6px;cursor:pointer}
+.delBtn:hover{color:#fff;background:rgba(255,92,92,.25);border-radius:6px}
+.modelgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
+@media(max-width:980px){.modelgrid{grid-template-columns:1fr}}
+.modelJson{width:100%;min-height:190px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+  border-radius:10px;padding:10px 12px;font-family:Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical}
+.ruleRow{display:flex;gap:10px;align-items:center;padding:7px 9px;border-bottom:1px dashed rgba(42,60,78,.45);font-size:12px}
+.ruleRow b{color:var(--ink)}
+.ruleRow .rtag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--panel2);
+  color:var(--muted);border:1px solid var(--line)}
+.ruleRow button{margin-left:auto;padding:2px 8px;font-size:11px}
+.mcheck{display:flex;gap:9px;padding:7px 0;border-bottom:1px dashed rgba(42,60,78,.45);font-size:12.5px;color:var(--muted)}
+.mcheck:last-child{border-bottom:none}
+.mcheck .ok{color:var(--ok);font-weight:700}
+.mcheck .bad{color:var(--warn);font-weight:700}
 
 /* ===== Админ ===== */
 .admform{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:12px 0}
@@ -269,6 +294,7 @@ body.locked .catbuddy{display:none}
   <div class="tab" data-v="flow">Поток серии</div>
   <div class="tab" data-v="live">Рост культуры</div>
   <div class="tab" data-v="protein">Белки</div>
+  <div class="tab" data-v="model">Модель</div>
   <div class="tab" data-v="sim">Симулятор</div>
   <div class="tab" data-v="admin">Админ</div>
 </div>
@@ -470,13 +496,86 @@ body.locked .catbuddy{display:none}
   </div>
 
   <div class="card" style="margin-top:16px">
-    <h2>Все серии: титр, нагрузка и циклы <span class="tag" id="protTableTag">24 серии · S01</span></h2>
+    <h2>Все серии: титр, нагрузка и циклы <span class="tag" id="protTableTag">24 серии · S01</span>
+      <button id="addBatchBtn" type="button" class="miniBtn">+ Добавить новую серию</button></h2>
+    <div id="batchForm" class="batchForm" hidden>
+      <select id="nfProd"><option value="BIO-A">BIO-A</option><option value="BIO-B">BIO-B</option></select>
+      <label>запуск, ч <input id="nfRelease" type="number" min="0" step="1"></label>
+      <label>срок, ч <input id="nfDue" type="number" min="0" step="1"></label>
+      <label>титр, г/л <input id="nfTiter" type="number" min="0.1" step="0.001"></label>
+      <button id="nfAdd" class="primary" type="button">Добавить</button>
+      <button id="nfCancel" type="button">Отмена</button>
+      <span id="nfErr" class="gerr" style="margin:0"></span>
+    </div>
     <div class="scroll" style="max-height:520px"><table class="protTable">
       <thead><tr><th>Серия</th><th>Продукт</th><th class="num">Титр, г/л</th><th class="num">US06, кг</th>
         <th class="num">CHR1 циклы</th><th class="num">CHR1 кг/цикл</th><th class="num">CHR2 циклы</th>
-        <th class="num">CHR2 кг/цикл</th><th class="num">DS04, кг</th><th class="num">Очистка, ч</th></tr></thead>
+        <th class="num">CHR2 кг/цикл</th><th class="num">DS04, кг</th><th class="num">Очистка, ч</th><th></th></tr></thead>
       <tbody id="protTable"></tbody>
     </table></div>
+  </div>
+</div>
+
+<!-- Model: открытая модель -->
+<div class="view" id="v-model">
+  <div class="card">
+    <h2>Открытая модель <span class="tag" id="modelTag">параметры · условия · серии</span>
+      <button id="modelDownload" type="button" class="miniBtn">Скачать JSON</button></h2>
+    <div class="hint">
+      Модель открыта для изменений: параметры сценария, условия (простой оборудования, лимит ожидания,
+      интервал запуска, порядок серий), новые серии. Всё сразу пересчитывается и проверяется;
+      конфиг можно сохранить вариантом в браузере или скачать файлом JSON.
+    </div>
+    <div class="admform" style="margin-top:10px">
+      <label>Вариант <input id="modelName" type="text" placeholder="например, план-2027-А" style="min-width:180px"></label>
+      <button id="modelSave" type="button" class="primary">Сохранить</button>
+      <label>Сохранённые <select id="modelVariants"></select></label>
+      <button id="modelLoad" type="button">Загрузить</button>
+      <button id="modelDelete" type="button">Удалить</button>
+      <span id="modelSaveMsg" class="metricnote" style="margin:0"></span>
+    </div>
+    <div class="modelgrid">
+      <div>
+        <h2 style="font-size:14px">Условия <span class="tag" id="rulesTag">0</span></h2>
+        <div id="rulesList"></div>
+        <div class="admform" style="margin-top:10px">
+          <label>Тип
+            <select id="ruleType">
+              <option value="downtime">Простой оборудования</option>
+              <option value="maxWait">Лимит ожидания</option>
+              <option value="gap">Интервал запуска (пересобранный план)</option>
+              <option value="priority">Порядок серий (пересобранный план)</option>
+            </select></label>
+          <label class="rw-res">Ресурс <select id="ruleRes"></select></label>
+          <label class="rw-from">с, ч <input id="ruleFrom" type="number" min="0" step="1" value="0"></label>
+          <label class="rw-to">по, ч <input id="ruleTo" type="number" min="0" step="1" value="24"></label>
+          <label class="rw-op">Этап <select id="ruleOp"></select></label>
+          <label class="rw-lim">Лимит, ч <input id="ruleLim" type="number" min="0" step="1" value="24"></label>
+          <label class="rw-gap">Интервал, ч <input id="ruleGap" type="number" min="0" step="1" value="120"></label>
+          <label class="rw-prio">Порядок
+            <select id="rulePrio">
+              <option value="release">по запуску</option>
+              <option value="titer">по титру</option>
+              <option value="due">по сроку</option>
+            </select></label>
+          <button id="ruleAdd" class="primary" type="button">Добавить условие</button>
+        </div>
+      </div>
+      <div>
+        <h2 style="font-size:14px">Проверка <span class="tag">баланс · порядок · пересечения · лимиты</span></h2>
+        <div id="modelChecks"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>JSON модели <span class="tag">экспорт / импорт</span></h2>
+    <textarea id="modelJson" class="modelJson" spellcheck="false"></textarea>
+    <div class="admform">
+      <label>Файл <input id="modelFile" type="file" accept=".json,application/json"></label>
+      <button id="modelApply" class="primary" type="button">Применить JSON</button>
+      <button id="modelReset" type="button">Сбросить к базе</button>
+      <span id="modelErr" class="gerr" style="margin:0"></span>
+    </div>
   </div>
 </div>
 
@@ -613,8 +712,8 @@ body.locked .catbuddy{display:none}
 const ROLES={
   guest:{name:"Гость",cls:"guest",views:["kpi","schedule","load","gantt","flow","protein"],ro:true},
   viewer:{name:"Наблюдатель",cls:"viewer",views:["kpi","protein"],ro:true},
-  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow","live","protein"],ro:false},
-  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","protein","sim","admin"],ro:false}
+  analyst:{name:"Аналитик",cls:"analyst",views:["kpi","schedule","load","gantt","flow","live","protein","model"],ro:false},
+  admin:{name:"Администратор",cls:"admin",views:["kpi","schedule","load","gantt","flow","live","protein","model","sim","admin"],ro:false}
 };
 /* Учётные записи: соль + SHA-256(соль + ":" + пароль). Сами пароли в файле не хранятся.
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
@@ -687,6 +786,8 @@ function applyRole(session){
   chip.className="lvl "+role.cls;
   document.getElementById("whoChip").hidden=false;
   document.getElementById("logoutBtn").hidden=false;
+  const ab=document.getElementById("addBatchBtn");
+  if(ab)ab.hidden=!!role.ro;
   document.querySelectorAll(".tab").forEach(t=>{t.hidden=!allowedViews.includes(t.dataset.v);});
   if(!allowedViews.includes(currentView)){
     const first=document.querySelector(".tab:not([hidden])");
@@ -1265,6 +1366,14 @@ const OP_ORDER = Object.fromEntries(OPS.map((o,i)=>[o.id,i]));
 const PRODUCT_WASH = 6;
 const BATCH_BY_ID = Object.fromEntries(BATCHES.map(b=>[b.id,b]));
 let activeBatches = BATCHES;
+
+/* ============ Открытая модель: состояние ============ */
+const MODEL={
+  version:1,
+  batches:[],   /* дополнительные серии «на будущее» */
+  rules:[]      /* пользовательские условия */
+};
+
 
 /* ============ Служебные ============ */
 const HOUR = 3600*1000;
@@ -2071,6 +2180,7 @@ document.querySelectorAll(".tab").forEach(t=>{
     if(currentView==="flow")renderFlow();
     if(currentView==="live")livePaint(true);
     if(currentView==="protein")renderProtein();
+    if(currentView==="model"){renderRules();renderModelChecks();refreshModelJson();refreshVariants();}
     if(currentView==="admin"){ntConnect();renderAdmin();}
     touchSession();
     logAction("вкладка", t.textContent.trim());
@@ -2228,7 +2338,8 @@ function renderProtein(){
       <td class="num">${m.titer.toFixed(3)}</td><td class="num">${fmt(m.in)}</td>
       <td class="num">${m.cyc1}</td><td class="num">${fmt(m.load1)}</td>
       <td class="num">${m.cyc2}</td><td class="num">${fmt(m.load2)}</td>
-      <td class="num"><b>${fmt(m.out)}</b></td><td class="num">${fmt1(m.dspHours)}</td>`;
+      <td class="num"><b>${fmt(m.out)}</b></td><td class="num">${fmt1(m.dspHours)}</td>
+      <td class="num">${MODEL.batches.some(x=>x.id===m.id)?`<button type="button" class="delBtn" data-del="${m.id}" title="Удалить серию">×</button>`:""}</td>`;
     tb.appendChild(tr);
   }
 }
@@ -2262,6 +2373,72 @@ const avgTiter={A:0,B:0};
 for(const b of BATCHES){if(b.prod==="BIO-A")avgTiter.A+=b.titer;else avgTiter.B+=b.titer;}
 avgTiter.A/=12;avgTiter.B/=12;
 
+/* ============ Открытая модель: условия и дополнительные серии ============ */
+function modelRuleEvents(){
+  return MODEL.rules.filter(r=>r.type==="downtime"&&+r.to>+r.from)
+    .map((r,i)=>({id:"RULE-"+(i+1),st:+r.from,en:+r.to,res:r.res,type:"Авария (условие)"}));
+}
+function modelGap(){
+  let g=0;
+  for(const r of MODEL.rules)if(r.type==="gap")g=Math.max(g,+r.gap||0);
+  return g;
+}
+function modelPriority(){
+  const r=MODEL.rules.find(x=>x.type==="priority");
+  return r?r.order:"release";
+}
+function modelLimit(op){
+  let lim=null;
+  for(const r of MODEL.rules)if(r.type==="maxWait"&&r.op===op)lim=+r.limit;
+  return lim;
+}
+/* уникальные ID для добавленных серий (не конфликтуют с активным планом) */
+function uniqueModelIds(base){
+  const used=new Set(base.map(b=>b.id));
+  for(const ex of MODEL.batches){
+    if(!used.has(ex.id)){used.add(ex.id);continue;}
+    const letter=String(ex.id).charAt(0);
+    let n=parseInt(String(ex.id).slice(1),10)||1,id;
+    do{ n++; id=letter+String(n).padStart(2,"0"); }while(used.has(id));
+    ex.id=id;used.add(id);
+  }
+}
+/* планирование дополнительной серии поверх готового расписания */
+function scheduleExtraBatch(batch,baseRows,blocks,dsScale){
+  const free={};
+  for(const r of baseRows){
+    const o=OP_BY_ID[r.op]||{};
+    free[r.res]=Math.max(free[r.res]||0,r.end+(o.clean||0));
+  }
+  let ready=batch.release,mass=batch.titer;
+  const rows=[];
+  for(const op of OPS){
+    const cap=COLCAP[op.id];
+    const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
+    const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
+    const units=GROUPS[op.grp];
+    const prep=op.prep||0,clean=op.clean||0;
+    let unit=units[0],bestS=Infinity;
+    for(const u of units){
+      let s=Math.max(ready,(free[u]||0)+prep,prep);
+      for(let g=0;g<10;g++){
+        const hit=(blocks[u]||[]).find(bl=>s-prep<bl[1]&&s+dur+clean>bl[0]);
+        if(!hit)break;
+        s=hit[1]+prep;
+      }
+      if(s<bestS){bestS=s;unit=u;}
+    }
+    const start=bestS,end=start+dur;
+    free[unit]=end+clean;
+    mass*=op.yield;
+    rows.push({batch:batch.id,op:op.id,res:unit,ready,prepStart:Math.max(0,start-prep),
+      start,end,release:end,process:dur,wait:Math.max(0,Math.round(start-ready)),cycles,
+      in:null,out:op.id==="DS04"?mass:null});
+    ready=end;
+  }
+  return rows;
+}
+
 /* Расширенный расчёт: применяет масштаб титра к выходу DS04.
    Возвращает строки с пересчитанными выходными массами. */
 function applyTiter(rows, scale){
@@ -2276,21 +2453,31 @@ function applyScenario(params, name){
   activeParams={...params, name};
   if(Date.now()-lastScenLog>1500){lastScenLog=Date.now();logAction("сценарий",name);}
   const n=params.batches||24;
+  const allEvents=EVENTS.concat(modelRuleEvents());
   let rows,events;
   if(n!==24){
     // план на N серий: расписание строится заново
-    const gen=generatePlan(n,params);
+    const gen=generatePlan(n,{...params,events:allEvents,gap:modelGap(),priority:modelPriority()});
     rows=gen.rows;events=gen.events;activeBatches=gen.batches;
   }else{
     activeBatches=BATCHES;
     rows=S.slice();
-    events=EVENTS.slice();
+    events=allEvents.slice();
     // всё, что влияет на время, пересчитываем планировщиком
     if(params.ds!==1||params.extraBR>0){
-      const res=reschedule(S,params);
+      const res=reschedule(S,{...params,events:allEvents});
       rows=res.rows;
       events=res.events;
     }
+  }
+  /* серии, добавленные пользователем: планируем поверх базового расписания */
+  if(MODEL.batches.length){
+    uniqueModelIds(activeBatches);
+    const blocks={};
+    for(const ev of events)if(ev.type.indexOf("Авария")===0)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
+    for(const b of [...MODEL.batches].sort((x,y)=>x.release-y.release))
+      rows=rows.concat(scheduleExtraBatch(b,rows,blocks,params.ds||1));
+    activeBatches=[...activeBatches,...MODEL.batches];
   }
   // масштаб титра -> масса на выходе DS04
   rows=applyTiter(rows, params.titr||1);
@@ -2343,6 +2530,7 @@ function applyScenario(params, name){
   };
   drawSimOut([est]);
   renderProtein();
+  if(document.getElementById("modelChecks"))renderModelChecks();
 }
 
 function pluralRu(n,forms){
@@ -2371,8 +2559,8 @@ function updateBatchCounters(){
 function reschedule(rows, params){
   const dsScale=params.ds||1, extra=params.extraBR||0;
 
-  // простои оборудования: известные аварии + дополнительный простой BR1000
-  const events=EVENTS.slice();
+  // простои оборудования: известные аварии + дополнительный простой BR1000 + условия модели
+  const events=(params.events||EVENTS).slice();
   if(extra>0){
     const br=S.filter(r=>r.res==="BR1000-1").sort((a,b)=>a.start-b.start);
     const target=br.find(r=>r.start>=4000)||br[br.length-1]||{start:4000};
@@ -2475,7 +2663,7 @@ const COLCAP={DS01:2.011,DS02:1.414};
 function generatePlan(n,params){
   params=params||{};
   const dsScale=params.ds||1, extra=params.extraBR||0;
-  const events=EVENTS.slice();
+  const events=(params.events||EVENTS).slice();
   const blocks={};
   for(const ev of events)if(ev.type.indexOf("Авария")===0)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
   if(extra>0){
@@ -2484,7 +2672,7 @@ function generatePlan(n,params){
     (blocks["BR1000-1"]=blocks["BR1000-1"]||[]).push([st,st+extra]);
   }
 
-  const interval=Math.max(240,Math.floor((8760-700)/Math.max(1,n-1)));
+  const interval=Math.max(params.gap||0,240,Math.floor((8760-700)/Math.max(1,n-1)));
   const batches=[];
   let a=0,b=0;
   for(let i=0;i<n;i++){
@@ -2495,6 +2683,8 @@ function generatePlan(n,params){
     batches.push({id,prod:"BIO-"+prod,release,due:release+700,
       titer:prod==="A"?avgTiter.A:avgTiter.B});
   }
+  if(params.priority==="titer")batches.sort((x,y)=>y.titer-x.titer);
+  else if(params.priority==="due")batches.sort((x,y)=>x.due-y.due);
 
   const free={},rows=[];
   for(const batch of batches){
@@ -2627,6 +2817,255 @@ document.querySelectorAll(".scen button").forEach(b=>{
   });
 })();
 
+/* ============ Открытая модель: интерфейс ============ */
+const MODEL_VARIANTS="dd.model.variants";
+function modelState(){
+  return {version:1,
+    params:{titr:activeParams.titr,ds:activeParams.ds,extraBR:activeParams.extraBR||0,batches:activeParams.batches||24},
+    batches:MODEL.batches.map(b=>({...b})),
+    rules:MODEL.rules.map(r=>({...r}))};
+}
+function refreshModelJson(){
+  const t=document.getElementById("modelJson");
+  if(t)t.value=JSON.stringify(modelState(),null,2);
+}
+function renderRules(){
+  const box=document.getElementById("rulesList");if(!box)return;
+  const tag=document.getElementById("rulesTag");if(tag)tag.textContent=MODEL.rules.length;
+  if(!MODEL.rules.length){
+    box.innerHTML=`<div class="metricnote">Условий нет: порядок по запуску, интервал как в базовом плане, лимиты из маршрута.</div>`;
+    return;
+  }
+  box.innerHTML=MODEL.rules.map((r,i)=>{
+    let text="",tagTxt="";
+    if(r.type==="downtime"){text=`<b>${r.res}</b> недоступен ${r.from}–${r.to} ч`;tagTxt="простой";}
+    if(r.type==="maxWait"){text=`ожидание на <b>${r.op}</b> не более ${r.limit} ч`;tagTxt="лимит";}
+    if(r.type==="gap"){text=`интервал между запусками ≥ ${r.gap} ч`;tagTxt="интервал";}
+    if(r.type==="priority"){text=`порядок серий: <b>${r.order==="titer"?"по титру":r.order==="due"?"по сроку":"по запуску"}</b>`;tagTxt="порядок";}
+    return `<div class="ruleRow"><span class="rtag">${tagTxt}</span><span>${text}</span>
+      <button type="button" data-rule="${i}">Удалить</button></div>`;
+  }).join("");
+}
+function renderModelChecks(){
+  const box=document.getElementById("modelChecks");if(!box||typeof activeRows==="undefined")return;
+  const rows=activeRows,scale=(activeParams&&activeParams.titr)||1;
+  const bal=[],seq=[],ov=[],lim=[];
+  for(const b of activeBatches){
+    const ds=rows.find(r=>r.batch===b.id&&r.op==="DS04");
+    if(ds&&ds.out!=null){
+      const exp=b.titer*0.9*0.92*0.98*0.95*scale;
+      if(Math.abs(ds.out-exp)>0.002)bal.push(b.id);
+    }
+  }
+  const byB={},byR={};
+  for(const r of rows){(byB[r.batch]=byB[r.batch]||[]).push(r);(byR[r.res]=byR[r.res]||[]).push(r);}
+  for(const id in byB){
+    const a=byB[id].sort((x,y)=>OP_ORDER[x.op]-OP_ORDER[y.op]);
+    for(let i=1;i<a.length;i++)if(a[i].start<a[i-1].end-1e-6){seq.push(id+": "+a[i].op);break;}
+  }
+  for(const res in byR){
+    const l=byR[res].sort((a,b)=>a.start-b.start);
+    for(let i=1;i<l.length;i++){
+      const o=OP_BY_ID[l[i-1].op]||{};
+      const free=l[i-1].end+(o.clean||0);
+      const ps=l[i].start-((OP_BY_ID[l[i].op]||{}).prep||0);
+      if(ps<free-1e-6)ov.push(res+": "+l[i].batch);
+    }
+  }
+  for(const r of rows){
+    const o=OP_BY_ID[r.op]||{};
+    const m=modelLimit(r.op);
+    const limv=m!=null?m:o.limit;
+    if(limv!=null&&r.wait>limv+1e-9)lim.push(`${r.batch}/${r.op} — ${Math.round(r.wait)} > ${limv}`);
+  }
+  const item=(ok,title,detail)=>`<div class="mcheck"><span class="${ok?"ok":"bad"}">${ok?"✓":"⚠"}</span>
+    <span><b style="color:var(--ink)">${title}.</b> ${detail}</span></div>`;
+  const short=a=>a.slice(0,2).join("; ")+(a.length>2?" …":"");
+  box.innerHTML=
+    item(!bal.length,"Баланс белка",bal.length?`${bal.length} серий: ${short(bal)}`:"масса = титр × 0,7709 по всем сериям")+
+    item(!seq.length,"Последовательность",seq.length?short(seq):"US01 → … → DS04 без нарушений")+
+    item(!ov.length,"Пересечения оборудования",ov.length?`${ov.length}: ${short(ov)}`:"установки не заняты дважды")+
+    item(!lim.length,"Лимиты ожидания",lim.length?`${lim.length}: ${short(lim)}`:"все ожидания в пределах лимитов")+
+    (()=>{
+      const lastEnd=Math.max(...rows.map(r=>r.end));
+      const ok=lastEnd<=8760;
+      return item(ok,"Горизонт года",ok?`последняя серия завершается в ${Math.round(lastEnd)} ч`
+        :`план выходит за 8760 ч: последняя серия в ${Math.round(lastEnd)} ч`);
+    })();
+}
+function refreshVariants(){
+  const sel=document.getElementById("modelVariants");if(!sel)return;
+  let obj={};try{obj=JSON.parse(localStorage.getItem(MODEL_VARIANTS)||"{}");}catch(e){}
+  const names=Object.keys(obj).sort();
+  sel.innerHTML=names.length?names.map(n=>`<option value="${n}">${n}</option>`).join(""):`<option value="">— нет —</option>`;
+}
+function saveVariant(){
+  const name=(document.getElementById("modelName").value||"").trim();
+  const msg=document.getElementById("modelSaveMsg");
+  if(!name){msg.textContent="Укажите название варианта.";return;}
+  let obj={};try{obj=JSON.parse(localStorage.getItem(MODEL_VARIANTS)||"{}");}catch(e){}
+  obj[name]=modelState();
+  localStorage.setItem(MODEL_VARIANTS,JSON.stringify(obj));
+  refreshVariants();msg.textContent="Сохранено: "+name;
+}
+function loadVariant(){
+  const sel=document.getElementById("modelVariants");const name=sel&&sel.value;
+  if(!name)return;
+  let obj={};try{obj=JSON.parse(localStorage.getItem(MODEL_VARIANTS)||"{}");}catch(e){}
+  if(obj[name]){applyModelConfig(obj[name]);document.getElementById("modelName").value=name;
+    document.getElementById("modelSaveMsg").textContent="Загружен: "+name;}
+}
+function deleteVariant(){
+  const sel=document.getElementById("modelVariants");const name=sel&&sel.value;
+  if(!name)return;
+  let obj={};try{obj=JSON.parse(localStorage.getItem(MODEL_VARIANTS)||"{}");}catch(e){}
+  delete obj[name];localStorage.setItem(MODEL_VARIANTS,JSON.stringify(obj));
+  refreshVariants();document.getElementById("modelSaveMsg").textContent="Удалён: "+name;
+}
+function reapplyModel(){
+  const p={titr:activeParams.titr,ds:activeParams.ds,extraBR:activeParams.extraBR||0};
+  if(activeParams.batches)p.batches=activeParams.batches;
+  applyScenario(p,activeParams.name||"Открытая модель");
+  renderRules();renderModelChecks();refreshModelJson();
+}
+function applyModelConfig(cfg){
+  const err=document.getElementById("modelErr");if(err)err.textContent="";
+  try{
+    if(!cfg||typeof cfg!=="object")throw new Error("JSON должен быть объектом");
+    MODEL.batches.length=0;
+    (cfg.batches||[]).forEach(b=>{
+      if(!b||!b.id)return;
+      MODEL.batches.push({id:String(b.id),prod:b.prod==="BIO-B"?"BIO-B":"BIO-A",
+        release:+b.release||0,due:+(b.due!=null?b.due:b.release)||0,titer:+b.titer||1});
+    });
+    MODEL.rules.length=0;
+    (cfg.rules||[]).forEach(r=>{if(r&&r.type)MODEL.rules.push({...r});});
+    const p={titr:+(cfg.params&&cfg.params.titr)||1,ds:+(cfg.params&&cfg.params.ds)||1,
+      extraBR:+(cfg.params&&cfg.params.extraBR)||0};
+    if(cfg.params&&cfg.params.batches)p.batches=+cfg.params.batches;
+    applyScenario(p,"Открытая модель");
+    renderRules();renderModelChecks();refreshModelJson();
+  }catch(e){if(err)err.textContent="Ошибка JSON: "+e.message;}
+}
+function resetModel(){
+  MODEL.batches.length=0;MODEL.rules.length=0;
+  applyScenario({titr:1,ds:1,extraBR:0},"S01 · факт");
+  renderRules();renderModelChecks();refreshModelJson();
+  const msg=document.getElementById("modelSaveMsg");if(msg)msg.textContent="Модель сброшена к базе.";
+}
+function ruleFields(){
+  const t=document.getElementById("ruleType").value;
+  const show=(cls,on)=>{document.querySelectorAll("#v-model ."+cls).forEach(e=>e.style.display=on?"":"none");};
+  show("rw-res",t==="downtime");show("rw-from",t==="downtime");show("rw-to",t==="downtime");
+  show("rw-op",t==="maxWait");show("rw-lim",t==="maxWait");
+  show("rw-gap",t==="gap");show("rw-prio",t==="priority");
+}
+function addRule(){
+  const t=document.getElementById("ruleType").value;
+  const r={type:t};
+  if(t==="downtime"){
+    r.res=document.getElementById("ruleRes").value;
+    r.from=Math.max(0,Math.round(+document.getElementById("ruleFrom").value||0));
+    r.to=Math.max(r.from+1,Math.round(+document.getElementById("ruleTo").value||r.from+1));
+  }else if(t==="maxWait"){
+    r.op=document.getElementById("ruleOp").value;
+    r.limit=Math.max(0,Math.round(+document.getElementById("ruleLim").value||0));
+  }else if(t==="gap"){
+    r.gap=Math.max(0,Math.round(+document.getElementById("ruleGap").value||0));
+  }else if(t==="priority"){
+    r.order=document.getElementById("rulePrio").value;
+  }
+  MODEL.rules.push(r);
+  reapplyModel();
+}
+/* новые серии из вкладки «Белки» */
+function nextBatchDefaults(){
+  const last=activeBatches[activeBatches.length-1];
+  const prod=last&&last.prod==="BIO-A"?"BIO-B":"BIO-A";
+  const release=Math.round((last?last.release:0)+690);
+  const maxN=Math.max(0,...activeBatches.filter(b=>b.prod===prod)
+    .map(b=>parseInt(String(b.id).slice(1),10)||0));
+  return {id:(prod==="BIO-A"?"A":"B")+String(maxN+1).padStart(2,"0"),
+    prod,release,due:release+680,titer:prod==="BIO-A"?avgTiter.A:avgTiter.B};
+}
+function openBatchForm(){
+  const d=nextBatchDefaults();
+  document.getElementById("nfProd").value=d.prod;
+  document.getElementById("nfRelease").value=d.release;
+  document.getElementById("nfDue").value=d.due;
+  document.getElementById("nfTiter").value=d.titer.toFixed(3);
+  document.getElementById("nfErr").textContent="";
+  document.getElementById("batchForm").hidden=false;
+}
+function addBatchFromForm(){
+  const prod=document.getElementById("nfProd").value;
+  const release=Math.round(+document.getElementById("nfRelease").value);
+  const due=Math.round(+document.getElementById("nfDue").value);
+  const titer=+document.getElementById("nfTiter").value;
+  const err=document.getElementById("nfErr");
+  if(!isFinite(release)||release<0){err.textContent="Укажите корректный час запуска.";return;}
+  if(!isFinite(due)||due<release){err.textContent="Срок выпуска должен быть позже запуска.";return;}
+  if(!isFinite(titer)||titer<=0){err.textContent="Титр должен быть больше нуля.";return;}
+  const d=nextBatchDefaults();
+  MODEL.batches.push({id:d.id,prod,release,due,titer});
+  document.getElementById("batchForm").hidden=true;
+  reapplyModel();
+}
+function initModelUI(){
+  const resSel=document.getElementById("ruleRes");
+  if(resSel)resSel.innerHTML=RES.map(r=>`<option value="${r}">${r}</option>`).join("");
+  const opSel=document.getElementById("ruleOp");
+  if(opSel)opSel.innerHTML=OPS.map(o=>`<option value="${o.id}">${o.id} · ${o.name}</option>`).join("");
+  const type=document.getElementById("ruleType");
+  if(type){type.addEventListener("change",ruleFields);ruleFields();}
+  const rulesBox=document.getElementById("rulesList");
+  if(rulesBox)rulesBox.addEventListener("click",e=>{
+    if(readOnly)return;
+    const i=e.target&&e.target.getAttribute&&e.target.getAttribute("data-rule");
+    if(i==null)return;
+    MODEL.rules.splice(+i,1);reapplyModel();
+  });
+  const bind=(id,fn)=>{const el=document.getElementById(id);if(el)el.addEventListener("click",fn);};
+  bind("ruleAdd",()=>{if(!readOnly)addRule();});
+  bind("modelSave",()=>{if(!readOnly)saveVariant();});
+  bind("modelLoad",()=>{if(!readOnly)loadVariant();});
+  bind("modelDelete",()=>{if(!readOnly)deleteVariant();});
+  bind("modelReset",()=>{if(!readOnly)resetModel();});
+  bind("modelApply",()=>{
+    if(readOnly)return;
+    try{applyModelConfig(JSON.parse(document.getElementById("modelJson").value));}
+    catch(e){const el=document.getElementById("modelErr");if(el)el.textContent="Ошибка JSON: "+e.message;}
+  });
+  bind("modelDownload",()=>{
+    const blob=new Blob([JSON.stringify(modelState(),null,2)],{type:"application/json"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="biocad-model.json";
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+  const file=document.getElementById("modelFile");
+  if(file)file.addEventListener("change",e=>{
+    const f=e.target.files&&e.target.files[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{try{applyModelConfig(JSON.parse(String(rd.result)));}
+      catch(err){const el=document.getElementById("modelErr");if(el)el.textContent="Ошибка файла: "+err.message;}};
+    rd.readAsText(f);
+  });
+  const addBtn=document.getElementById("addBatchBtn");
+  if(addBtn)addBtn.addEventListener("click",()=>{if(!readOnly)openBatchForm();});
+  bind("nfCancel",()=>{document.getElementById("batchForm").hidden=true;});
+  bind("nfAdd",()=>{if(!readOnly)addBatchFromForm();});
+  const pt=document.getElementById("protTable");
+  if(pt)pt.addEventListener("click",e=>{
+    if(readOnly)return;
+    const id=e.target&&e.target.getAttribute&&e.target.getAttribute("data-del");
+    if(!id)return;
+    const i=MODEL.batches.findIndex(x=>x.id===id);
+    if(i>=0){MODEL.batches.splice(i,1);reapplyModel();}
+  });
+  refreshVariants();refreshModelJson();renderRules();renderModelChecks();
+}
+
 /* ============ Инициализация ============ */
 function init(){
   applyScenario({titr:1,ds:1,extraBR:0},"S01 · факт");
@@ -2636,6 +3075,7 @@ function init(){
 }
 window.addEventListener("resize",()=>{if(currentView==="gantt")drawGantt(currentT);});
 init();
+initModelUI();
 bootAuth();
 </script>
 </body>
