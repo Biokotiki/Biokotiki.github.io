@@ -679,6 +679,8 @@ body.group-mode .wrap{padding-top:12px}
         <option value="240">240 ч/с</option>
       </select>
       <label class="checkline"><input type="checkbox" id="liveAuto" checked> автозапуск следующих серий</label>
+      <label for="liveBatchPick" style="color:var(--muted);font-size:12.5px">Следующая серия</label>
+      <select id="liveBatchPick"><option value="">авто</option></select>
     </div>
     <div class="liveStats" id="liveStats"></div>
     <div class="liveLanes" id="liveLanes"></div>
@@ -2177,7 +2179,28 @@ function renderFlow(){
 }
 
 /* ============ Живой симулятор роста культуры ============ */
-const LIVE={t:0,playing:false,speed:20,lastTs:0,lastPaint:-1e9,batches:[],log:[],downFree:0,seq:0,xMax:2400,maxBatches:12};
+const LIVE={t:0,playing:false,speed:20,lastTs:0,lastPaint:-1e9,batches:[],log:[],downFree:0,seq:0,xMax:2400,maxBatches:12,
+  launched:new Set(),nextId:"",pickEl:null};
+/* очередь серий — из активного плана, включая добавленные вручную */
+function liveQueue(){
+  const list=(typeof activeBatches!=="undefined"&&activeBatches)?activeBatches
+    :((typeof BATCHES!=="undefined")?BATCHES:[]);
+  return list.slice().sort((a,b)=>a.release-b.release);
+}
+function renderLivePick(){
+  const sel=document.getElementById("liveBatchPick");
+  if(!sel)return;
+  LIVE.pickEl=sel;
+  const q=liveQueue();
+  const cur=sel.value;
+  sel.innerHTML=`<option value="">авто</option>`+q.map(b=>{
+    const extra=(typeof MODEL!=="undefined"&&MODEL.batches.some(x=>x.id===b.id))?" · добавлена":"";
+    const done=LIVE.launched.has(b.id)?" · запущена":"";
+    return `<option value="${b.id}"${LIVE.launched.has(b.id)?" disabled":""}>${b.id} · ${b.prod}${extra}${done}</option>`;
+  }).join("");
+  if(cur&&[...sel.options].some(o=>o.value===cur&&!o.disabled))sel.value=cur;
+}
+function liveQueueLeft(){return liveQueue().some(b=>!LIVE.launched.has(b.id));}
 const LIVE_UP=OPS.filter(o=>o.id.indexOf("US")===0);
 const LIVE_DS=OPS.filter(o=>o.id.indexOf("DS")===0);
 /* простои оборудования из сводки (аварии) и занятость установок */
@@ -2282,11 +2305,20 @@ function liveLaunch(auto){
       ?`▶ ${fH(LIVE.t)} — запуск ${auto?"(план)":"вручную"}, позже плана на ${Math.round(late)} ч: очистка ждала продукт`
       :`▶ ${fH(LIVE.t)} — запуск ${auto?"(план)":"вручную"}: продукт поспеет ровно к освобождению очистки`);
   }
-  LIVE.seq++;
-  const prod=LIVE.seq%2===1?"A":"B";
-  const id=prod+String(Math.ceil(LIVE.seq/2)).padStart(2,"0");
+  /* выбираем серию из плана: очередь по release, включая добавленные вручную */
+  const queue=liveQueue();
+  let chosen=null;
+  if(LIVE.nextId)chosen=queue.find(b=>b.id===LIVE.nextId&&!LIVE.launched.has(b.id))||null;
+  if(!chosen)chosen=queue.find(b=>!LIVE.launched.has(b.id))||null;
+  if(!chosen){
+    LIVE.log.unshift(`✔ ${fH(LIVE.t)} — все серии плана (${queue.length}) уже запущены`);
+    livePaint(true);
+    return false;
+  }
+  const prod=chosen.prod==="BIO-A"?"A":"B";
+  const id=chosen.id;
   let t=LIVE.t;
-  let mass=prod==="A"?avgTiter.A:avgTiter.B;
+  let mass=chosen.titer||avgTiter[prod];
   const stages=[];
   /* культивирование: ставим на конкретные установки с учётом простоев */
   for(const op of LIVE_UP){
@@ -2318,17 +2350,23 @@ function liveLaunch(auto){
   const free=dsEnd+((OP_BY_ID.DS04||{}).clean||0)+PRODUCT_WASH;
   const b={id,prod,launch:LIVE.t,stages,end:free,us06,mass,stage:-1,dsEnd,dsWait};
   LIVE.batches.push(b);
+  LIVE.launched.add(id);
+  LIVE.nextId="";
+  if(LIVE.pickEl)LIVE.pickEl.value="";
   LIVE.downFree=free;
   LIVE.xMax=Math.max(2400,Math.ceil(free+200));
   LIVE.log.unshift(`▶ ${fH(LIVE.t)} — популяция ${id} стартовала в US01: 0,1 млн/мл, культивирование ${UP_TOTAL} ч`);
   if(dsWait>1)LIVE.log.unshift(`⏱ ${fH(b.stages.find(s=>s.op==="DS01").start)} — ${id}: очистка ждала продукт ${Math.round(dsWait)} ч (простой оборудования)`);
+  if(typeof renderLivePick==="function")renderLivePick();
   livePaint(true);
   return true;
 }
 function liveReset(){
   LIVE.t=0;LIVE.playing=false;LIVE.batches=[];LIVE.log=[];LIVE.downFree=0;LIVE.seq=0;LIVE.xMax=2400;LIVE.lastPaint=-1e9;
+  LIVE.launched.clear();LIVE.nextId="";
   for(const k in LIVE_FREE)delete LIVE_FREE[k];
   liveBuildBlocks();
+  if(typeof renderLivePick==="function")renderLivePick();
   LIVE.log.unshift("⟲ симуляция сброшена");
   livePaint(true);
 }
@@ -2337,7 +2375,7 @@ function liveStep(dtMs){
   /* движемся точно до расчётного часа запуска, чтобы не было простоя */
   while(dt>1e-9&&guard++<8){
     const autoEl=document.getElementById("liveAuto");
-    const autoOn=autoEl&&autoEl.checked&&LIVE.batches.length>0&&LIVE.batches.length<LIVE.maxBatches;
+    const autoOn=autoEl&&autoEl.checked&&LIVE.batches.length>0&&liveQueueLeft();
     const plan=autoOn?livePlanLaunch():Infinity;
     if(LIVE.t<plan&&LIVE.t+dt>=plan){
       dt-=(plan-LIVE.t);
@@ -2357,7 +2395,7 @@ function liveStep(dtMs){
     }
   }
   const auto=document.getElementById("liveAuto");
-  if(auto&&auto.checked&&LIVE.playing&&LIVE.batches.length>0&&LIVE.batches.length<LIVE.maxBatches
+  if(auto&&auto.checked&&LIVE.playing&&LIVE.batches.length>0&&liveQueueLeft()
      &&LIVE.t>=livePlanLaunch()-1e-9)liveLaunch(true);
   if(LIVE.t>=LIVE.xMax){LIVE.playing=false;LIVE.log.unshift(`⏹ ${fH(LIVE.t)} — горизонт симуляции достигнут`);}
 }
@@ -2508,7 +2546,7 @@ function livePaint(force){
 
   document.getElementById("liveClock").textContent="t = "+Math.round(LIVE.t)+" ч";
   document.getElementById("livePhase").textContent=st?st.op:"ожидание запуска";
-  const planTxt=LIVE.batches.length>=LIVE.maxBatches?"линия заполнена":(LIVE.batches.length?fH(livePlanLaunch()):"сейчас");
+  const planTxt=!liveQueueLeft()?"все серии запущены":(LIVE.batches.length?fH(livePlanLaunch()):"сейчас");
   let failN=0,failH=0;
   for(const res in LIVE_BLOCKS)for(const [a,b] of LIVE_BLOCKS[res]){
     if(a>LIVE.xMax)continue;
@@ -3236,6 +3274,7 @@ function applyScenario(params, name){
   renderProtein();
   if(document.getElementById("modelChecks"))renderModelChecks();
   if(document.getElementById("growthBatch")){growthBatchOptions();renderLivePeak();}
+  if(document.getElementById("liveBatchPick"))renderLivePick();
   renderNow();
 }
 
@@ -3912,6 +3951,9 @@ function initModelUI(){
     renderLivePeak();
     if(typeof livePaint==="function")livePaint(true);
   });
+  const lbp=document.getElementById("liveBatchPick");
+  if(lbp)lbp.addEventListener("change",e=>{LIVE.nextId=e.target.value;});
+  renderLivePick();
   renderLivePeak();
 }
 
