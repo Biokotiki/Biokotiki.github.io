@@ -274,6 +274,7 @@ body.locked .catbuddy{display:none}
 .paramgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pcard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .pcard.bad{border-color:var(--warn);box-shadow:0 0 0 2px rgba(255,92,92,.12)}
+.paramwarn{color:var(--warn)}
 .pcard h3{margin:0 0 6px;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
 .pcard h3 span{font-size:10px;color:var(--dim);font-weight:500}
 .pfields{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -428,6 +429,7 @@ body.now-mode #mainHint{display:none}
       <summary>Параметры оборудования <span class="tag">T · pH · DO · P</span>
         <span class="tag">8 единиц</span></summary>
       <div class="paramgrid" id="paramGrid" style="margin-top:12px"></div>
+      <div class="metricnote" id="paramImpact"></div>
       <div class="metricnote" id="paramNote">Вносите фактические значения — они сохраняются в браузере и попадают в журнал.</div>
     </details>
   </div>
@@ -2411,7 +2413,9 @@ function chromCap(res){
 }
 function proteinModel(b,titrScale){
   const titer=b.titer*titrScale;
-  let m=titer;
+  /* параметры оборудования вне нормы снижают выход по этой серии */
+  const pscale=(typeof paramScaleForBatch==="function")?paramScaleForBatch(b.id):1;
+  let m=titer*pscale;
   const stages=DSP_STAGES.map(s=>{
     const inp=m, out=inp*s.yield;
     const cycles=chromCycles(s.res,inp);
@@ -2420,7 +2424,7 @@ function proteinModel(b,titrScale){
     return {...s,in:inp,out,cycles,hours,kgPerCycle:inp/cycles};
   });
   return {
-    id:b.id,prod:b.prod,titer,in:titer,out:m,stages,
+    id:b.id,prod:b.prod,titer,in:titer*pscale,out:m,stages,paramScale:pscale,
     cyc1:stages[0].cycles,cyc2:stages[1].cycles,
     load1:stages[0].kgPerCycle,load2:stages[1].kgPerCycle,
     dspHours:stages.reduce((a,s)=>a+s.hours,0)
@@ -2523,8 +2527,12 @@ function renderProtein(){
   const titerNote=multi
     ?`Средний титр по выборке ${fmt(titer)} г/л; масса входа — сумма по ${models.length} сериям.`
     :`Титр серии ${models[0].id}: ${fmt(models[0].titer)} г/л → ${fmt(models[0].in)} кг белка после US06 (≈1 кг на 1 г/л при 1000 л).`;
+  const pscale=(models.length&&models[0].paramScale!=null)?Math.min(...models.map(m=>m.paramScale)):1;
+  const paramNote=pscale<0.999
+    ?`<br><span style="color:var(--warn)"><b>Параметры оборудования вне нормы:</b> выход снижен до ${fmt1(pscale*100)} % от плана.</span>`
+    :"";
   document.getElementById("cascadeNote").innerHTML=
-    `${titerNote}<br>Выход очистки фиксирован: 0,90 × 0,92 × 0,98 × 0,95 = <b>${fmt1(DSP_YIELD*100)} %</b>, поэтому масса выхода зависит только от титра.`;
+    `${titerNote}<br>Выход очистки фиксирован: 0,90 × 0,92 × 0,98 × 0,95 = <b>${fmt1(DSP_YIELD*100)} %</b>, поэтому масса выхода зависит от титра и состояния оборудования.`+paramNote;
 
   // хроматография: циклы и нагрузка
   const maxCyc1=Math.max(...models.map(m=>m.cyc1));
@@ -2670,7 +2678,87 @@ document.getElementById("paramGrid").addEventListener("change",e=>{
   data[unit]=cur;saveParams(data);
   logAction("параметр",`${unit} · ${PARAM_FIELDS[field].label}: ${val==null?"—":val}`);
   renderParams(true);
+  refreshParamImpact();
+  if(!readOnly)applyScenario({titr:activeParams.titr,ds:activeParams.ds,extraBR:activeParams.extraBR,batches:activeParams.batches||24},activeParams.name||"Открытая модель");
 });
+
+/* ============ Влияние параметров оборудования на модель ============
+   Каждое поле вне нормы: выход −15 % (не ниже 50 %), время операции +10 % (не выше +50 %). */
+function paramFactors(){
+  let data={};try{data=JSON.parse(localStorage.getItem(PARAM_KEY)||"{}");}catch(e){}
+  const out={};
+  for(const u of PARAM_UNITS){
+    const v=data[u.id]||{};
+    const rng=PARAM_RANGES[u.kind]||{};
+    let bad=0;
+    for(const f in rng){
+      const val=v[f];
+      if(val==null||val==="")continue;
+      if(val<rng[f][0]||val>rng[f][1])bad++;
+    }
+    if(bad>0)out[u.id]={bad,y:Math.max(0.5,1-0.15*bad),t:Math.min(1.5,1+0.10*bad)};
+  }
+  return out;
+}
+function paramScaleForBatch(batchId){
+  const pf=paramFactors();
+  const units=new Set();
+  for(const r of activeRows||[]){
+    if(r.batch===batchId&&(r.op==="US06"||r.op.indexOf("DS")===0))units.add(r.res);
+  }
+  let f=1;
+  for(const u of units)if(pf[u])f*=pf[u].y;
+  return f;
+}
+/* удлинение операций на установках вне нормы + починка расписания */
+function applyParamTiming(rows,events){
+  const pf=paramFactors();
+  if(!Object.keys(pf).length)return rows;
+  let changed=false;
+  const work=rows.map(r=>{
+    const f=pf[r.res];
+    if(!f)return r;
+    changed=true;
+    const proc=r.process*f.t;
+    return {...r,process:proc,end:r.start+proc,release:r.start+proc};
+  });
+  if(!changed)return rows;
+  return reschedule(work,{ds:1,extraBR:0,events:events||EVENTS}).rows;
+}
+/* потеря массы на выходе серии */
+function applyParamMass(rows){
+  const pf=paramFactors();
+  if(!Object.keys(pf).length)return rows;
+  const units={};
+  for(const r of rows){
+    if(r.op==="US06"||r.op.indexOf("DS")===0)(units[r.batch]=units[r.batch]||new Set()).add(r.res);
+  }
+  const fBy={};
+  for(const b in units){
+    let f=1;
+    for(const u of units[b])if(pf[u])f*=pf[u].y;
+    fBy[b]=f;
+  }
+  return rows.map(r=>r.op==="DS04"&&r.out!=null?{...r,out:r.out*fBy[r.batch]}:r);
+}
+/* сводка влияния для интерфейса */
+function paramImpact(){
+  const pf=paramFactors();
+  const list=Object.entries(pf);
+  if(!list.length)return {n:0,text:"параметры в норме — влияние 0"};
+  const maxBad=Math.max(...list.map(([,f])=>f.bad));
+  const worstY=Math.min(...list.map(([,f])=>f.y));
+  const worstT=Math.max(...list.map(([,f])=>f.t));
+  return {n:list.length,
+    text:`вне нормы: ${list.map(([u,f])=>u+" ("+f.bad+")").join(", ")} · выход до −${Math.round((1-worstY)*100)} %, время до +${Math.round((worstT-1)*100)} %`};
+}
+function refreshParamImpact(){
+  const el=document.getElementById("paramImpact");
+  if(!el)return;
+  const imp=paramImpact();
+  el.textContent=imp.n?"Влияние на модель: "+imp.text:"Влияние на модель: параметры в норме";
+  el.className="metricnote"+(imp.n?" paramwarn":"");
+}
 
 function renderNow(){
   const dateEl=document.getElementById("nowDate");
@@ -2873,6 +2961,11 @@ function applyScenario(params, name){
     for(const b of [...MODEL.batches].sort((x,y)=>x.release-y.release))
       rows=rows.concat(scheduleExtraBatch(b,rows,blocks,params.ds||1));
     activeBatches=[...activeBatches,...MODEL.batches];
+  }
+  /* параметры оборудования вне нормы: время и выход */
+  if(Object.keys(paramFactors()).length){
+    rows=applyParamTiming(rows,allEvents);
+    rows=applyParamMass(rows);
   }
   // масштаб титра -> масса на выходе DS04
   rows=applyTiter(rows, params.titr||1);
@@ -3287,6 +3380,10 @@ function renderModelChecks(){
       const ok=lastEnd<=8760;
       return item(ok,"Горизонт года",ok?`последняя серия завершается в ${Math.round(lastEnd)} ч`
         :`план выходит за 8760 ч: последняя серия в ${Math.round(lastEnd)} ч`);
+    })()+
+    (()=>{
+      const imp=(typeof paramImpact==="function")?paramImpact():{n:0,text:""};
+      return item(!imp.n,"Параметры оборудования",imp.n?imp.text:"все значения в норме — влияния нет");
     })();
 }
 function refreshVariants(){
@@ -3460,6 +3557,7 @@ function initModelUI(){
     if(i>=0){MODEL.batches.splice(i,1);reapplyModel();}
   });
   refreshVariants();refreshModelJson();renderRules();renderModelChecks();
+  refreshParamImpact();
 }
 
 /* ============ Инициализация ============ */
