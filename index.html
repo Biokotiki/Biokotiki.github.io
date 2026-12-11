@@ -309,12 +309,33 @@ body.now-mode #mainHint{display:none}
 .view.group .kpi .val{font-size:16px;margin-top:0}
 .view.group .kpi.two{grid-column:auto}
 #v-plan{grid-template-columns:1.05fr 1.15fr .95fr}
-#v-process{grid-template-columns:1.4fr .9fr}
+#v-process{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:8px}
 #v-scenarios{grid-template-columns:1fr 1fr}
+.proc-nav{display:flex;gap:6px;flex-wrap:wrap}
+.proc-btn{padding:5px 12px;font-size:12px}
+.proc-btn.active{background:var(--a);border-color:var(--a);color:#05222f;font-weight:600}
+.proc-panes{display:grid;min-height:0}
+.proc-pane{display:none;min-height:0}
+.proc-pane.active{display:grid;gap:12px}
+#pane-gantt{grid-template-columns:1fr}
+#pane-flow{grid-template-columns:1fr}
+#pane-live{grid-template-columns:1.05fr .95fr;grid-template-rows:1fr 1fr}
+#pane-live>.live-main{grid-row:1/-1}
+#pane-live>.live-growth{grid-column:2;grid-row:1}
+#pane-live>.live-log{grid-column:2;grid-row:2}
+.proc-pane>.card{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#pane-gantt .gridchart{flex:1;height:auto;min-height:0}
+#pane-gantt canvas{height:100%}
+#pane-live .live-main{overflow:auto}
+#pane-live .live-main .hint{display:none}
+#pane-live .live-log{overflow:auto}
+#pane-live .liveStats{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin:8px 0}
+#pane-live .liveStats .kpi{padding:6px 8px}
+#pane-live .liveStats .kpi .val{font-size:15px}
+#pane-live .liveStats .kpi .lbl{font-size:9px}
 @media(max-width:1050px){
   #v-plan{grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
   #v-plan>.panel:nth-child(3){grid-column:1/-1;flex-direction:row}
-  #v-process{grid-template-columns:1.2fr 1fr}
 }
 @media(max-width:760px){
   .view.group{grid-template-columns:1fr;height:auto;min-height:0}
@@ -867,16 +888,29 @@ body.now-mode #mainHint{display:none}
   plan.append(p1,p2,p3);
 
   const proc=mkView("v-process");
-  const q1=mkPanel(),q2=mkPanel("scroll");
-  if($("v-gantt")&&$("v-gantt").querySelector(".card"))q1.appendChild($("v-gantt").querySelector(".card"));
-  if($("v-flow")&&$("v-flow").querySelector(".card"))q2.appendChild($("v-flow").querySelector(".card"));
+  const nav=document.createElement("div");
+  nav.className="proc-nav";
+  nav.innerHTML=
+    '<button class="proc-btn active" type="button" data-pane="gantt">Гантт</button>'+
+    '<button class="proc-btn" type="button" data-pane="flow">Поток серии</button>'+
+    '<button class="proc-btn" type="button" data-pane="live">Рост культуры</button>';
+  const panes=document.createElement("div");
+  panes.className="proc-panes";
+  const pg=document.createElement("div");pg.className="proc-pane active";pg.id="pane-gantt";
+  const pf=document.createElement("div");pf.className="proc-pane";pf.id="pane-flow";
+  const pl=document.createElement("div");pl.className="proc-pane";pl.id="pane-live";
+  if($("v-gantt")&&$("v-gantt").querySelector(".card"))pg.appendChild($("v-gantt").querySelector(".card"));
+  if($("v-flow")&&$("v-flow").querySelector(".card"))pf.appendChild($("v-flow").querySelector(".card"));
   const live=$("v-live");
   if(live){
     const lc=live.querySelector(":scope > .card");
-    if(lc)q2.appendChild(lc);
-    live.querySelectorAll(".cards > .card").forEach(c=>q2.appendChild(c));
+    if(lc){lc.classList.add("live-main");pl.appendChild(lc);}
+    const lcards=live.querySelectorAll(".cards > .card");
+    if(lcards[0]){lcards[0].classList.add("live-growth");pl.appendChild(lcards[0]);}
+    if(lcards[1]){lcards[1].classList.add("live-log");pl.appendChild(lcards[1]);}
   }
-  proc.append(q1,q2);
+  panes.append(pg,pf,pl);
+  proc.append(nav,panes);
 
   const scen=mkView("v-scenarios");
   const r1=mkPanel(),r2=mkPanel();
@@ -901,6 +935,16 @@ body.now-mode #mainHint{display:none}
     '<div class="tab" data-v="protein">Белки</div>'+
     '<div class="tab" data-v="scenarios">Сценарии</div>'+
     '<div class="tab" data-v="admin">Админ</div>';
+
+  document.querySelectorAll(".proc-btn").forEach(b=>{
+    b.addEventListener("click",()=>{
+      document.querySelectorAll(".proc-btn").forEach(x=>x.classList.toggle("active",x===b));
+      document.querySelectorAll("#v-process .proc-pane").forEach(p=>p.classList.toggle("active",p.id==="pane-"+b.dataset.pane));
+      if(b.dataset.pane==="gantt")setTimeout(()=>drawGantt(currentT),40);
+      if(b.dataset.pane==="flow")renderFlow();
+      if(b.dataset.pane==="live")livePaint(true);
+    });
+  });
 })();
 
 /* ================= ДОСТУП ================= */
