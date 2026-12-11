@@ -685,6 +685,8 @@ body.group-mode .wrap{padding-top:12px}
       <label class="checkline"><input type="checkbox" id="liveAuto" checked> автозапуск следующих серий</label>
       <label for="liveBatchPick" style="color:var(--muted);font-size:12.5px">Следующая серия</label>
       <select id="liveBatchPick"><option value="">авто</option></select>
+      <button id="liveJumpAcc" type="button" title="Перейти к ближайшей аварии плана">К аварии</button>
+      <span class="metricnote" id="liveAccNext" style="margin:0"></span>
     </div>
     <div class="liveStats" id="liveStats"></div>
     <div class="liveLanes" id="liveLanes"></div>
@@ -2205,6 +2207,24 @@ function renderLivePick(){
   if(cur&&[...sel.options].some(o=>o.value===cur&&!o.disabled))sel.value=cur;
 }
 function liveQueueLeft(){return liveQueue().some(b=>!LIVE.launched.has(b.id));}
+/* ближайшая авария из активного плана */
+function nextAccident(from){
+  let best=null;
+  for(const res in LIVE_BLOCKS)for(const [a,b] of LIVE_BLOCKS[res]){
+    if(a<=from+1)continue;
+    if(!best||a<best.st)best={res,st:a,en:b};
+  }
+  return best;
+}
+function renderAccNext(){
+  const el=document.getElementById("liveAccNext");
+  if(!el)return;
+  const a=nextAccident(LIVE.t);
+  if(!a){el.textContent="аварий плана впереди нет";return;}
+  const outside=a.st>LIVE.xMax;
+  el.innerHTML=`ближайшая авария: <b style="color:var(--warn)">${a.res}</b> ${Math.round(a.st)}–${Math.round(a.en)} ч`+
+    (outside?" <span style='color:var(--dim)'>(вне окна — нажмите «К аварии»)</span>":"");
+}
 const LIVE_UP=OPS.filter(o=>o.id.indexOf("US")===0);
 const LIVE_DS=OPS.filter(o=>o.id.indexOf("DS")===0);
 /* простои оборудования из сводки (аварии) и занятость установок */
@@ -2339,6 +2359,9 @@ function liveLaunch(auto){
   /* культивирование: ставим на конкретные установки с учётом простоев */
   for(const op of LIVE_UP){
     const p=pickUnit(op,t,prod,LIVE_BLOCKS);
+    const prefUnit=(GROUPS[op.grp][prod==="A"?0:1])||GROUPS[op.grp][0];
+    const acc=(LIVE_BLOCKS[prefUnit]||[]).find(([a,b])=>t<b&&t+op.proc>a);
+    if(acc&&p.unit!==prefUnit)shifts.push(`${op.id}: ${prefUnit} в аварии → ${p.unit}`);
     if(p.s>t+0.5)shifts.push(`${op.id}/${p.unit} +${Math.round(p.s-t)} ч`);
     stages.push({op:op.id,start:p.s,end:p.s+op.proc,unit:p.unit});
     t=p.s+op.proc;
@@ -2589,6 +2612,7 @@ function livePaint(force){
     const cls=l.indexOf("⛔")===0?"liveWarn":(l.indexOf("▶")===0?"liveOk":"");
     return `<div class="${cls}">${l}</div>`;
   }).join("");
+  if(typeof renderAccNext==="function")renderAccNext();
 }
 
 document.getElementById("liveStart").addEventListener("click",()=>{
@@ -3293,6 +3317,7 @@ function applyScenario(params, name){
   if(document.getElementById("modelChecks"))renderModelChecks();
   if(document.getElementById("growthBatch")){growthBatchOptions();renderLivePeak();}
   if(document.getElementById("liveBatchPick"))renderLivePick();
+  if(document.getElementById("liveAccNext"))renderAccNext();
   renderNow();
 }
 
@@ -3426,14 +3451,7 @@ const COLCAP={DS01:2.011,DS02:1.414};
 function generatePlan(n,params){
   params=params||{};
   const dsScale=params.ds||1, extra=params.extraBR||0;
-  const events=(params.events||EVENTS).slice();
-  const blocks={};
-  for(const ev of events)if(ev.type.indexOf("Авария")===0)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
-  if(extra>0){
-    const st=4300;
-    events.push({id:"E-SIM",st,en:st+extra,res:"BR1000-1",type:"Авария (симуляция)"});
-    (blocks["BR1000-1"]=blocks["BR1000-1"]||[]).push([st,st+extra]);
-  }
+  const baseEvents=(params.events||EVENTS).slice();
 
   const interval=Math.max(params.gap||0,240,Math.floor((8760-700)/Math.max(1,n-1)));
   const batches=[];
@@ -3449,39 +3467,69 @@ function generatePlan(n,params){
   if(params.priority==="titer")batches.sort((x,y)=>y.titer-x.titer);
   else if(params.priority==="due")batches.sort((x,y)=>x.due-y.due);
 
-  const free={},rows=[];
-  for(const batch of batches){
-    let ready=batch.release,mass=batch.titer;
-    for(const op of OPS){
-      const cap=COLCAP[op.id];
-      const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
-      const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
-      const units=GROUPS[op.grp];
-      const prep=op.prep||0, clean=op.clean||0;
-      let unit=units[0],bestS=Infinity;
-      for(const u of units){
-        /* подготовка занимает установку: она не может начаться раньше,
-           чем установка освободится после мойки предыдущей операции */
-        let s=Math.max(ready,(free[u]||0)+prep,prep);
-        for(let g=0;g<10;g++){
-          const hit=(blocks[u]||[]).find(bl=>s-prep<bl[1]&&s+dur+clean>bl[0]);
-          if(!hit)break;
-          s=hit[1]+prep;
-        }
-        if(s<bestS){bestS=s;unit=u;}
-      }
-      const start=bestS;
-      const prepStart=Math.max(0,start-prep);
-      const end=start+dur;
-      free[unit]=end+clean;
-      mass*=op.yield;
-      rows.push({batch:batch.id,op:op.id,res:unit,ready,prepStart,start,end,
-        release:end,process:dur,wait:Math.max(0,Math.round(start-ready)),cycles,
-        in:null,out:op.id==="DS04"?mass:null});
-      ready=end;
+  function run(extraBlock){
+    const events=baseEvents.map(e=>({...e}));
+    const blocks={};
+    for(const ev of events)if(ev.type.indexOf("Авария")===0)(blocks[ev.res]=blocks[ev.res]||[]).push([ev.st,ev.en]);
+    if(extraBlock){
+      events.push({id:"E-SIM",st:extraBlock[0],en:extraBlock[1],res:"BR1000-1",type:"Авария (симуляция)"});
+      (blocks["BR1000-1"]=blocks["BR1000-1"]||[]).push(extraBlock);
     }
+    const free={},rows=[];
+    for(const batch of batches){
+      let ready=batch.release,mass=batch.titer;
+      for(const op of OPS){
+        const cap=COLCAP[op.id];
+        const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
+        const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
+        const units=GROUPS[op.grp];
+        const prep=op.prep||0, clean=op.clean||0;
+        let unit=units[0],bestS=Infinity;
+        for(const u of units){
+          let s=Math.max(ready,(free[u]||0)+prep,prep);
+          for(let g=0;g<10;g++){
+            const hit=(blocks[u]||[]).find(bl=>s-prep<bl[1]&&s+dur+clean>bl[0]);
+            if(!hit)break;
+            s=hit[1]+prep;
+          }
+          if(s<bestS){bestS=s;unit=u;}
+        }
+        const start=bestS;
+        const prepStart=Math.max(0,start-prep);
+        const end=start+dur;
+        free[unit]=end+clean;
+        mass*=op.yield;
+        rows.push({batch:batch.id,op:op.id,res:unit,ready,prepStart,start,end,
+          release:end,process:dur,wait:Math.max(0,Math.round(start-ready)),cycles,
+          in:null,out:op.id==="DS04"?mass:null});
+        ready=end;
+      }
+    }
+    return {batches:batches.map(x=>({...x})),rows,events};
   }
-  return {batches,rows,events};
+
+  let res=run(null);
+  if(extra>0){
+    /* авария ставится на конкретную операцию US06 реактора BR1000-1 и задерживает её,
+       а не «перекидывается» на второй реактор незаметно */
+    const rows=res.rows;
+    const hit=rows.filter(r=>r.res==="BR1000-1"&&r.op==="US06"&&r.start>=3000)
+      .sort((x,y)=>x.start-y.start)[0];
+    if(hit){
+      const bn=hit.batch, st=Math.round(hit.start);
+      const extraEv={id:"E-SIM",st,en:st+extra,res:"BR1000-1",type:"Авария (симуляция)"};
+      for(const r of rows){
+        if(r.batch===bn&&r.start>=st-1e-6){
+          r.start+=extra;r.end+=extra;r.release+=extra;r.prepStart+=extra;
+        }
+      }
+      const events=res.events.concat([extraEv]);
+      const fixed=reschedule(rows,{ds:1,extraBR:0,events});
+      return {batches:res.batches,rows:fixed.rows,events:fixed.events};
+    }
+    res=run([4300,4300+extra]);
+  }
+  return res;
 }
 
 /* Базовый расчёт для сравнения «к плану» при разном числе серий */
@@ -3971,6 +4019,16 @@ function initModelUI(){
   });
   const lbp=document.getElementById("liveBatchPick");
   if(lbp)lbp.addEventListener("change",e=>{LIVE.nextId=e.target.value;});
+  const lja=document.getElementById("liveJumpAcc");
+  if(lja)lja.addEventListener("click",()=>{
+    const a=nextAccident(LIVE.t);
+    if(!a)return;
+    LIVE.playing=false;
+    LIVE.t=Math.max(0,a.st-5);
+    LIVE.xMax=Math.max(LIVE.xMax,a.st+240);
+    LIVE.log.unshift(`⏩ переход к аварии: ${a.res} ${Math.round(a.st)}–${Math.round(a.en)} ч`);
+    livePaint(true);
+  });
   renderLivePick();
   renderLivePeak();
 }
