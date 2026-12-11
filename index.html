@@ -313,7 +313,7 @@ body.now-mode #mainHint{display:none}
 #mainHint{display:none}
 
 /* ===== Сгруппированные вкладки ===== */
-.view.group{display:none;gap:12px;height:calc(100vh - 165px);min-height:400px;align-items:stretch}
+.view.group{display:none;gap:12px;height:calc(100vh - 175px);min-height:400px;align-items:stretch}
 .view.group.active{display:grid}
 .view.group>.panel{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:hidden}
 .view.group>.panel.scroll{overflow:auto}
@@ -356,9 +356,9 @@ body.now-mode #mainHint{display:none}
 .proc-pane.active{display:grid;gap:12px}
 #pane-gantt{grid-template-columns:1fr}
 #pane-flow{grid-template-columns:1fr}
-#pane-live{grid-template-columns:1.05fr .95fr;grid-template-rows:1fr 1fr}
-#pane-live>.live-main{grid-row:1/-1}
-#pane-live>.live-growth{grid-column:2;grid-row:1}
+#pane-live{grid-template-columns:1fr 1fr;grid-template-rows:220px 1fr}
+#pane-live>.live-main{grid-column:1/-1;grid-row:1}
+#pane-live>.live-growth{grid-column:1;grid-row:2}
 #pane-live>.live-log{grid-column:2;grid-row:2}
 #pane-model{grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr)}
 #pane-model>.card{overflow:auto}
@@ -373,7 +373,30 @@ body.now-mode #mainHint{display:none}
 #pane-live .liveStats .kpi{padding:4px 6px}
 #pane-live .liveStats .kpi .val{font-size:13px}
 #pane-live .liveStats .kpi .lbl{font-size:8px}
-#pane-live .live-main .liveLanes svg{max-height:120px}
+#pane-live .live-main .liveStats{grid-template-columns:repeat(3,1fr);gap:3px;margin:4px 0}
+#pane-live .live-main .liveStats .kpi{padding:3px 5px}
+#pane-live .live-main .liveStats .kpi .val{font-size:12px}
+#pane-live .live-main .liveStats .kpi .lbl{font-size:8px}
+#pane-live .live-main .liveStats .kpi:nth-child(1),
+#pane-live .live-main .liveStats .kpi:nth-child(2),
+#pane-live .live-main .liveStats .kpi:nth-child(3),
+#pane-live .live-main .liveStats .kpi:nth-child(5),
+#pane-live .live-main .liveStats .kpi:nth-child(6),
+#pane-live .live-main .liveStats .kpi:nth-child(8){display:none}
+#pane-live .live-main .liveLanes{flex:1;min-height:70px;display:flex;align-items:stretch}
+#pane-live .live-main .liveLanes svg{height:100%;width:100%;max-height:none}
+#pane-live .live-main .checkline{display:none}
+#pane-live .live-growth details{display:none}
+#pane-live .live-growth #livePeakDate{display:none}
+#pane-live .live-growth .liveLanes{min-height:60px}
+#pane-live .live-growth{display:flex;flex-direction:column;overflow:hidden}
+#pane-live .live-growth .dateRow{display:none}
+#pane-live .live-growth .liveLanes{flex:1;min-height:60px;display:flex;align-items:stretch}
+#pane-live .live-growth .liveLanes svg{height:100%;width:100%;max-height:none}
+#pane-live .live-growth details{margin-top:4px}
+#pane-live .card.expanded .liveLanes{flex:1;min-height:0;display:flex;align-items:stretch}
+#pane-live .card.expanded .liveLanes svg{max-height:none!important;height:100%;width:100%}
+#pane-live .card.expanded .liveStats{margin:10px 0}
 @media(max-width:900px){.proc-body{grid-template-columns:215px 1fr}}
 @media(max-width:1050px){
   #v-plan{grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
@@ -401,6 +424,11 @@ body.now-mode #mainHint{display:none}
 #v-plan .card.expanded .scroll,#v-process .card.expanded .scroll{max-height:none;flex:1;overflow:auto}
 body.card-expanded::before{content:"";position:fixed;inset:0;background:rgba(4,10,16,.62);z-index:950}
 body.card-expanded{overflow:hidden}
+body.group-mode .sub,
+body.group-mode #roNote,
+body.group-mode footer{display:none}
+body.group-mode header{padding-bottom:8px;margin-bottom:8px}
+body.group-mode .wrap{padding-top:12px}
 @media print{.expandBtn{display:none}}
 /* Акцент: «Рост клеток» — крупнее в правой колонке панели */
 #v-process #pane-live{grid-template-columns:1.05fr .95fr;grid-template-rows:minmax(0,2.5fr) minmax(0,1fr)}
@@ -1143,6 +1171,7 @@ function applyRole(session){
   allowedViews=role.views.slice();
   readOnly=!can("edit_scenario");
   document.body.classList.toggle("now-mode", currentView==="now");
+  document.body.classList.toggle("group-mode", currentView!=="now");
   document.body.classList.toggle("readonly",readOnly);
   if(readOnly)disableEditing();
   document.getElementById("whoUser").textContent=session.u;
@@ -2562,6 +2591,7 @@ document.querySelectorAll(".tab").forEach(t=>{
     t.classList.add("active");
     currentView=t.dataset.v;
     document.body.classList.toggle("now-mode", currentView==="now");
+  document.body.classList.toggle("group-mode", currentView!=="now");
     document.getElementById("v-"+currentView).classList.add("active");
     if(currentView==="plan")renderLoad();
     if(currentView==="process")setTimeout(()=>{
