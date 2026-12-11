@@ -2297,6 +2297,18 @@ function liveStageOf(b){
 }
 function liveLaunch(auto){
   liveBuildBlocks();
+  /* нельзя начинать новую популяцию, если всё посевное оборудование в аварии */
+  const incUnits=GROUPS.INC;
+  const incBusy=incUnits.every(u=>(LIVE_BLOCKS[u]||[]).some(([a,b])=>LIVE.t>=a&&LIVE.t<b));
+  if(incBusy){
+    const till=Math.max(...incUnits.map(u=>{
+      const bl=(LIVE_BLOCKS[u]||[]).find(([a,b])=>LIVE.t>=a&&LIVE.t<b);
+      return bl?bl[1]:0;
+    }));
+    LIVE.log.unshift(`⛔ ${fH(LIVE.t)} — старт новой популяции отложен: посевное оборудование INC в аварии до ${fH(till)}`);
+    livePaint(true);
+    return false;
+  }
   const plan=livePlanLaunch();
   if(!liveCanStart()){
     LIVE.log.unshift(`⏳ ${fH(LIVE.t)} — рано: продукт будет готов раньше, чем освободится очистка (план запуска — ${fH(plan)})`);
@@ -2323,10 +2335,11 @@ function liveLaunch(auto){
   const id=chosen.id;
   let t=LIVE.t;
   let mass=chosen.titer||avgTiter[prod];
-  const stages=[];
+  const stages=[],shifts=[];
   /* культивирование: ставим на конкретные установки с учётом простоев */
   for(const op of LIVE_UP){
     const p=pickUnit(op,t,prod,LIVE_BLOCKS);
+    if(p.s>t+0.5)shifts.push(`${op.id}/${p.unit} +${Math.round(p.s-t)} ч`);
     stages.push({op:op.id,start:p.s,end:p.s+op.proc,unit:p.unit});
     t=p.s+op.proc;
   }
@@ -2345,7 +2358,7 @@ function liveLaunch(auto){
       if(!hit)break;
       s=hit[1];
     }
-    if(s>t+0.5)dsWait+=s-t;
+    if(s>t+0.5){dsWait+=s-t;shifts.push(`${op.id}/${unit} +${Math.round(s-t)} ч`);}
     stages.push({op:op.id,start:s,end:s+dur,cycles:cyc,unit});
     t=s+dur;
     mass*=op.yield;
@@ -2361,6 +2374,7 @@ function liveLaunch(auto){
   LIVE.xMax=Math.max(2400,Math.ceil(free+200));
   LIVE.log.unshift(`▶ ${fH(LIVE.t)} — популяция ${id} стартовала в US01: 0,1 млн/мл, культивирование ${UP_TOTAL} ч`);
   if(dsWait>1)LIVE.log.unshift(`⏱ ${fH(b.stages.find(s=>s.op==="DS01").start)} — ${id}: очистка ждала продукт ${Math.round(dsWait)} ч (простой оборудования)`);
+  if(shifts.length)LIVE.log.unshift(`⚠ ${id}: сдвиг из-за аварий — ${shifts.slice(0,3).join(", ")}`);
   if(typeof renderLivePick==="function")renderLivePick();
   livePaint(true);
   return true;
