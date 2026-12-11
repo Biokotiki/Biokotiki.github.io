@@ -738,9 +738,10 @@ body.group-mode .wrap{padding-top:12px}
       как освободится блок очистки, поэтому к началу DS продукт уже готов: DS01 → DS04 идут подряд,
       без ожидания сырья, с мойкой после каждой операции и мойкой блока после продукта.
       Если нажать старт слишком рано, симулятор откажет и подскажет расчётный час запуска.
-      <b>Аварии из сводки учитываются:</b> пока оборудование в простое (красная полоса на дорожке),
-      операции на него не назначаются — серия сдвигается, а если из-за этого продукт опаздывает,
-      очистка ждёт, и это видно в журнале.
+      <b>Аварии из сводки учитываются:</b> пока оборудование в простое (красная полоса с его названием),
+      операции на него не назначаются. Серия закреплена за своим реактором: если биореактор в аварии,
+      рост ждёт окончания ремонта (в журнале — «ждём до N ч»), а не перескакивает на соседний.
+      Если из-за аварии продукт опаздывает, очистка ждёт — это тоже видно в журнале.
       <i>Учебный режим: число одновременных культур подбирается так, чтобы очистка не простаивала.</i>
     </div>
   </div>
@@ -2422,13 +2423,20 @@ function liveLaunch(auto){
   let t=LIVE.t;
   let mass=chosen.titer||avgTiter[prod];
   const stages=[],shifts=[];
-  /* культивирование: ставим на конкретные установки с учётом простоев */
+  /* культивирование: серия закреплена за своей линией; если реактор в аварии — ждём ремонта */
   for(const op of LIVE_UP){
-    const p=pickUnit(op,t,prod,LIVE_BLOCKS);
     const prefUnit=(GROUPS[op.grp][prod==="A"?0:1])||GROUPS[op.grp][0];
-    const acc=(LIVE_BLOCKS[prefUnit]||[]).find(([a,b])=>t<b&&t+op.proc>a);
-    if(acc&&p.unit!==prefUnit)shifts.push(`${op.id}: ${prefUnit} в аварии → ${p.unit}`);
-    if(p.s>t+0.5)shifts.push(`${op.id}/${p.unit} +${Math.round(p.s-t)} ч`);
+    let p;
+    if(op.grp==="BR1000"){
+      const s=unitSlot(prefUnit,t,op.proc,LIVE_BLOCKS);
+      p={unit:prefUnit,s};
+    }else{
+      p=pickUnit(op,t,prod,LIVE_BLOCKS);
+    }
+    if(p.s>t+0.5){
+      const bl=(LIVE_BLOCKS[p.unit]||[]).find(([a,b])=>t<b&&t+op.proc>a);
+      shifts.push(bl?`${op.id}: ${p.unit} в аварии, ждём до ${Math.round(bl[1])} ч`:`${op.id}/${p.unit} +${Math.round(p.s-t)} ч`);
+    }
     stages.push({op:op.id,start:p.s,end:p.s+op.proc,unit:p.unit});
     t=p.s+op.proc;
   }
@@ -2577,6 +2585,8 @@ function liveLanesSvg(){
         body+=`<rect x="${x1.toFixed(1)}" y="${y-2}" width="${(x2-x1).toFixed(1)}" height="${h-2}"
           fill="rgba(255,92,92,.22)" stroke="rgba(255,92,92,.55)" stroke-width="1">
           <title>Авария ${res}: ${Math.round(a)}–${Math.round(b)} ч — оборудование не работает</title></rect>`;
+        if(x2-x1>=28)body+=`<text x="${(x1+2).toFixed(1)}" y="${(y+11).toFixed(1)}" fill="#ff8a8a" font-size="8"
+          font-weight="700" pointer-events="none">${res}</text>`;
       }
     }
     y+=h;
@@ -3263,7 +3273,8 @@ function scheduleExtraBatch(batch,baseRows,blocks,dsScale){
     const cap=COLCAP[op.id];
     const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
     const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
-    const units=GROUPS[op.grp];
+    let units=GROUPS[op.grp];
+    if(op.grp==="BR1000")units=[units[batch.prod==="BIO-A"?0:1]];
     const prep=op.prep||0,clean=op.clean||0;
     let unit=units[0],bestS=Infinity;
     for(const u of units){
@@ -3551,7 +3562,8 @@ function generatePlan(n,params){
         const cap=COLCAP[op.id];
         const cycles=cap?Math.max(1,Math.ceil(mass/cap)):1;
         const dur=op.id.indexOf("DS")===0?Math.max(1,Math.round(op.proc*cycles*dsScale)):op.proc;
-        const units=GROUPS[op.grp];
+        let units=GROUPS[op.grp];
+        if(op.grp==="BR1000")units=[units[batch.prod==="BIO-A"?0:1]];
         const prep=op.prep||0, clean=op.clean||0;
         let unit=units[0],bestS=Infinity;
         for(const u of units){
