@@ -508,15 +508,13 @@ body.group-mode .wrap{padding-top:12px}
   <form class="gbox" id="gateForm" novalidate>
     <div class="glyph">🐱</div>
     <h2>Цифровой двойник</h2>
-    <p class="gsub">Вход по учётной записи.<br>Без пароля можно войти гостем — только просмотр.</p>
+    <p class="gsub">Вход по учётной записи.<br>Доступ выдаёт администратор сайта.</p>
     <label for="gUser">Логин</label>
     <input id="gUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <label for="gPass">Пароль</label>
     <input id="gPass" name="password" type="password" autocomplete="current-password" required>
     <div class="gerr" id="gErr" role="alert"></div>
     <button class="primary" id="gBtn" type="submit">Войти</button>
-    <div class="gsep">или</div>
-    <button type="button" id="guestBtn">Продолжить как гость — только просмотр</button>
     <div class="gfoot">Нет доступа — обратитесь к администратору сайта.<br>Учётные данные выдаются индивидуально.</div>
   </form>
 </div>
@@ -542,7 +540,7 @@ body.group-mode .wrap{padding-top:12px}
   Используйте вкладки: Сейчас → Сводка → Расписание → Загрузка → Гантт-плеер → Поток серии → Рост культуры → Белки → Симулятор.
 </div>
 
-<div class="roNote" id="roNote">👁 Гостевой доступ — только просмотр. Изменение параметров и симулятор недоступны.</div>
+<div class="roNote" id="roNote">👁 Режим только для просмотра. Изменение параметров и симулятор недоступны.</div>
 
 <div class="tabs">
   <div class="tab active" data-v="now">Сейчас</div>
@@ -1278,7 +1276,6 @@ body.group-mode .wrap{padding-top:12px}
 /* ================= ДОСТУП ================= */
 /* Уровни: что видит каждая роль. */
 const ROLES={
-  guest:{name:"Гость",cls:"guest",views:["now","plan","process","protein","regulation"],ro:true},
   viewer:{name:"Наблюдатель",cls:"viewer",views:["now","plan","process","protein","regulation"],ro:true},
   analyst:{name:"Аналитик",cls:"analyst",views:["now","plan","process","protein","regulation"],ro:false},
   admin:{name:"Администратор",cls:"admin",views:["now","plan","process","protein","regulation","admin"],ro:false}
@@ -1287,7 +1284,7 @@ const ROLES={
    Добавить пользователя: сгенерировать соль, посчитать хеш, дописать строку. */
 const USERS=[
   {u:"admin",  s:"244f8256",h:"f2101f5d691236526574b1a25093e119ac1aa8cc6ad3ed4821bbcd7edb79d921",r:"admin"},
-  {u:"a",      s:"879beb76",h:"d7b0a3139272b213f41b20fcae5bf832ca339b3c37cc92719059f878c0d0a56c",r:"admin"},
+  {u:"a",      s:"1515e990",h:"ca94fc84bc30b88d57916235193602c44cc0748a8a61d101a74736369957266f",r:"admin"},
   {u:"analyst",s:"309661b9",h:"3fdfe928c4cd055f47850543daa2af5f5b0ac0e3f527ad787f86401e6ad6817f",r:"analyst"},
   {u:"viewer", s:"28dc77a6",h:"2ecd12a48496976078c61438752d04d7dcac4548a0488cb2b2bed9f23c9256d5",r:"viewer"}
 ];
@@ -1304,7 +1301,6 @@ const PERM_LABELS={
   view_audit:"Журнал действий", manage_users:"Управление учётками"
 };
 const ROLE_PERMS={
-  guest:["view_now","view_params","view_plan","view_process","view_protein","view_regulation"],
   viewer:["view_now","view_params","view_plan","view_process","view_protein","view_model","view_regulation"],
   analyst:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","view_regulation","edit_scenario"],
   admin:["view_now","view_params","edit_params","view_plan","view_process","view_protein","view_model","view_regulation","edit_scenario","view_admin","view_audit","manage_users"]
@@ -1324,12 +1320,9 @@ function readSession(){
     return s;
   }catch(e){return null;}
 }
-/* Гость живёт только до закрытия вкладки (sessionStorage),
-   остальные — до истечения срока (localStorage). */
 function saveSession(u,r){
   const s={u,r,exp:Date.now()+SESSION_TTL};
-  if(r==="guest")sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));
-  else localStorage.setItem(SESSION_KEY,JSON.stringify(s));
+  localStorage.setItem(SESSION_KEY,JSON.stringify(s));
   return s;
 }
 function clearSession(){
@@ -1421,12 +1414,8 @@ async function doLogin(ev){
     btn.disabled=false;btn.textContent="Войти";
   }
 }
-function enterGuest(){
-  unlock(saveSession("гость","guest"));
-}
 function bootAuth(){
   document.getElementById("gateForm").addEventListener("submit",doLogin);
-  document.getElementById("guestBtn").addEventListener("click",enterGuest);
   document.getElementById("logoutBtn").addEventListener("click",()=>{
     logAction("выход","");
     removeSession();
@@ -1608,7 +1597,7 @@ function renderAdmin(){
 
   const permsBody=document.getElementById("admPermsBody");
   if(permsBody){
-    const roles=["guest","viewer","analyst","admin"];
+    const roles=["viewer","analyst","admin"];
     permsBody.innerHTML=Object.keys(PERM_LABELS).map(p=>
       `<tr><td>${escHtml(PERM_LABELS[p])}</td>`+
       roles.map(r=>`<td class="num">${(ROLE_PERMS[r]||[]).includes(p)?"✓":"—"}</td>`).join("")+
@@ -1627,7 +1616,7 @@ async function addAdminUser(ev){
   err.textContent="";
   if(!/^[a-z0-9_.-]{3,24}$/.test(u)){err.textContent="Логин: 3–24 символа, латиница/цифры/._-";return;}
   if(p.length<6){err.textContent="Пароль — минимум 6 символов.";return;}
-  if(!ROLES[r]||r==="guest"){err.textContent="Выберите роль.";return;}
+  if(!ROLES[r]){err.textContent="Выберите роль.";return;}
   if(allUsers().some(x=>x.u===u)){err.textContent="Такой логин уже существует.";return;}
   const salt=makeSalt();
   const h=await sha256Hex(salt+":"+p);
